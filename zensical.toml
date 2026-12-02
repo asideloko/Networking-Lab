@@ -6,8 +6,7 @@
 [project]
 site_name = "NETWORKING Lab"
 site_url = "https://asideloko.github.io/Networking-Lab/"
-site_description = "Laboratorios de explicación y simulación de redes, complementarios del libro NETWORKING · Guillermo Castillo · SecOpsMX"
-site_description = "Laboratorios de explicación y simulación de redes, complementarios del libro NETWORKING · Guillermo Castillo · SecOpsMX"
+site_description = "Laboratorios de explicación y simulación de redes, complementarios del libro NETWORKING · Guillermo Castillo · SecOpsMX" 
 site_author      = "Guillermo Castillo · SecOpsMX"
 docs_dir = "docs"
 site_dir = "site"
