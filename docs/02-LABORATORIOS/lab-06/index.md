@@ -50,27 +50,8 @@ La sede y las dos sucursales se alcanzan entre sí a través de R1, R2 y R3. Se 
 
 La topología consta de tres routers (R1, R2, R3) que representan la sede y dos sucursales. Para centrarnos en el enrutamiento, la sede se simplifica a una sola LAN (`10.0.0.0/24`): las VLAN del Laboratorio 05 no se vuelven a montar aquí.
 
-```mermaid
-graph TB
-    subgraph Sede_Central
-        R1[Router 1 Sede]
-        LAN1[Red Sede 10.0.0.0/24]
-    end
-    subgraph Sucursal_A
-        R2[Router 2 Sucursal A]
-        LAN2[Red Sucursal A 10.0.1.0/24]
-    end
-    subgraph Sucursal_B
-        R3[Router 3 Sucursal B]
-        LAN3[Red Sucursal B 10.0.2.0/24]
-    end
-    R1 ---|"192.168.1.0/30"| R2
-    R2 ---|"192.168.2.0/30"| R3
-    LAN1 --- R1
-    R1 ---|"192.168.3.0/30 (Paso 6)"| R3
-    LAN2 --- R2
-    LAN3 --- R3
-```
+![Diagrama 09. Topología](../../assets/diagramas/dg-09-claro.svg#only-light)
+![Diagrama 09. Topología](../../assets/diagramas/dg-09-oscuro.svg#only-dark)
 
 **Redes de tránsito.** Existen tres redes punto a punto distintas, una por enlace entre routers:
 
@@ -313,33 +294,15 @@ sudo ip netns exec R1 ip route get 10.0.2.10
 
 El router compara la IP de destino con **todas** las rutas y elige la de **prefijo más largo** (máscara más específica); la métrica solo desempata entre rutas del **mismo** prefijo.
 
-```mermaid
-flowchart TD
-    P(["Paquete a 10.0.2.10"]) --> T{"Rutas que coinciden"}
-    T --> A["default 0.0.0.0/0 (prefijo /0)"]
-    T --> B["10.0.0.0/16 (prefijo /16)"]
-    T --> C["10.0.2.0/24 (prefijo /24)"]
-    A --> W{"¿Cuál es la más específica?"}
-    B --> W
-    C --> W
-    W --> R(["Gana 10.0.2.0/24: el prefijo más largo"])
-```
+![Diagrama 10. Cómo se elige la ruta: longest prefix match](../../assets/diagramas/dg-10-claro.svg#only-light)
+![Diagrama 10. Cómo se elige la ruta: longest prefix match](../../assets/diagramas/dg-10-oscuro.svg#only-dark)
 
 ### Recorrido de un paquete entre sucursales
 
 `clienteSucA → clienteSucB` (`10.0.1.10 → 10.0.2.10`) atraviesa dos routers. La **IP** de origen y de destino no cambian; en cada salto se **reescribe la cabecera Ethernet** y el **TTL baja en 1**.
 
-```mermaid
-sequenceDiagram
-    participant CA as clienteSucA 10.0.1.10
-    participant R2 as R2
-    participant R3 as R3
-    participant CB as clienteSucB 10.0.2.10
-    CA->>R2: IP 10.0.1.10 a 10.0.2.10, TTL 64 (gateway por defecto)
-    R2->>R3: mismo IP, TTL 63 (siguiente salto 192.168.2.2)
-    R3->>CB: mismo IP, TTL 62 (red conectada)
-    CB-->>CA: respuesta por el camino de retorno
-```
+![Diagrama 11. Recorrido de un paquete entre sucursales](../../assets/diagramas/dg-11-claro.svg#only-light)
+![Diagrama 11. Recorrido de un paquete entre sucursales](../../assets/diagramas/dg-11-oscuro.svg#only-dark)
 
 El **TTL** evita bucles infinitos: cada router lo decrementa y, si llega a 0, descarta el paquete y envía un ICMP *Time Exceeded*. `traceroute` lo aprovecha: manda paquetes con TTL 1, 2, 3… y se registra quién responde en cada salto.
 
@@ -391,12 +354,8 @@ sudo ip netns exec clienteSede traceroute -n 10.0.2.10
 
 **Los dos caminos entre R1 y R3.** Con ambos enlaces activos decide la métrica; al caer el directo, solo queda el alternativo:
 
-```mermaid
-graph LR
-    R1((R1)) ==>|"directo, métrica 50 (preferido)"| R3((R3))
-    R1 -->|"métrica 100"| R2((R2))
-    R2 -->|"192.168.2.0/30"| R3
-```
+![Diagrama 12. La ruta de métrica 50 desaparece y entra la de métrica 100 (por R2)](../../assets/diagramas/dg-12-claro.svg#only-light)
+![Diagrama 12. La ruta de métrica 50 desaparece y entra la de métrica 100 (por R2)](../../assets/diagramas/dg-12-oscuro.svg#only-dark)
 
 | Momento | `ip route show 10.0.2.0/24` en R1 | `traceroute` a `10.0.2.10` |
 |---------|-----------------------------------|-----------------------------|

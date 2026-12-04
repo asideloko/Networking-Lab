@@ -75,16 +75,8 @@ La construcción utiliza seis términos que se repiten a lo largo de la colecci�
 
 ## Topología
 
-```mermaid
-graph TB
-    C1[Cliente 1 10.0.1.2/24]
-    C2[Cliente 2 10.0.1.3/24]
-    R["Equipo «router»: bridge br0 (capa 2) 10.0.1.1/24"]
-    Internet((Internet: aún sin conectar))
-    C1 --- R
-    C2 --- R
-    R -. "lab 01" .- Internet
-```
+![Diagrama 01. Topología](../../assets/diagramas/dg-01-claro.svg#only-light)
+![Diagrama 01. Topología](../../assets/diagramas/dg-01-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -101,24 +93,8 @@ El namespace `router` es un equipo lógico que aloja el bridge `br0`. La direcci
 
 Cada **par `veth`** son los dos extremos de un enlace virtual: lo que entra por un extremo sale por el otro. No es un cable físico, sino una abstracción que el kernel implementa. El bridge `br0` agrupa los dos puertos del lado del equipo intermedio.
 
-```mermaid
-graph LR
-    subgraph cliente1
-        C1["veth-c1 10.0.1.2"]
-    end
-    subgraph router
-        R1["veth-r1 (puerto)"]
-        BR{{"br0 bridge 10.0.1.1"}}
-        R2["veth-r2 (puerto)"]
-    end
-    subgraph cliente2
-        C2["veth-c2 10.0.1.3"]
-    end
-    C1 === R1
-    R1 --- BR
-    BR --- R2
-    R2 === C2
-```
+![Diagrama 02. Conexión lógica del escenario](../../assets/diagramas/dg-02-claro.svg#only-light)
+![Diagrama 02. Conexión lógica del escenario](../../assets/diagramas/dg-02-oscuro.svg#only-dark)
 
 !!! info "MAC frente a IP"
     La **MAC** identifica la interfaz en el enlace y solo tiene sentido dentro de él: un **router** la sustituye al reenviar el paquete al siguiente enlace, mientras que un **switch o bridge** conserva las MAC de la trama. La **IP** identifica el destino lógico y se conserva de extremo a extremo. Cuando dos equipos están en la misma subred, el emisor usa la **MAC del destino**; cuando no lo están, usa la **MAC del *gateway*** (se verá en el laboratorio 02). El subnetting en profundidad llega en el laboratorio 04.
@@ -344,19 +320,8 @@ La **solicitud** va por *[broadcast](https://www.rfc-editor.org/rfc/rfc919)* (MA
 
 Cada capa añade su cabecera alrededor de los datos de la capa superior. Esquema conceptual (simplificado; no son todos los campos):
 
-```mermaid
-graph LR
-    subgraph Trama_Ethernet
-        E["Cabecera Ethernet: MAC destino, MAC origen, EtherType 0x0800"]
-        subgraph Paquete_IP
-            I["Cabecera IPv4: IP origen, IP destino, TTL, protocolo 1 (ICMP)"]
-            subgraph Mensaje_ICMP
-                M["Echo Request o Reply: tipo, código, id, seq, datos"]
-            end
-        end
-    end
-    E --> I --> M
-```
+![Diagrama 03. Esquema de encapsulación con campos](../../assets/diagramas/dg-03-claro.svg#only-light)
+![Diagrama 03. Esquema de encapsulación con campos](../../assets/diagramas/dg-03-oscuro.svg#only-dark)
 
 | Capa | Unidad | Campos que aparecen en la captura |
 |------|--------|-----------------------------------|

@@ -13,19 +13,15 @@ site_dir = "site"
 use_directory_urls = false
 
 extra_css = [
-  "stylesheets/extra.css",
-  "stylesheets/tipografia-local.css",
-  "stylesheets/experience.css",
-  "stylesheets/motion.css",
-  "stylesheets/contraste.css",
+  "stylesheets/nl.css",
+  "stylesheets/nl-flow.css",
 ]
 
 extra_javascript = [
-  "javascripts/mermaid.min.js",
   "javascripts/custom.js",
-  "javascripts/experience.js",
   "javascripts/copyright.js",
-  "javascripts/motion.js",
+  "javascripts/nl.js",
+  "javascripts/nl-flow.js",
 ]
 
 dev_addr = "localhost:8000"
@@ -110,24 +106,18 @@ features = [
   "toc.follow",
 ]
 
-# Selector de tema de tres posiciones: automático (según el sistema) · claro · oscuro
-
-[[project.theme.palette]]
-media  = "(prefers-color-scheme)"
-toggle.icon = "material/brightness-auto"
-toggle.name = "Tema automático (sistema)"
-
-[[project.theme.palette]]
-scheme = "default"
-media  = "(prefers-color-scheme: light)"
-toggle.icon = "material/brightness-7"
-toggle.name = "Tema claro"
+# Selector de tema de dos posiciones: OSCURO por defecto (primera entrada, sin «media») y CLARO opcional.
+# El botón muestra el icono y el nombre del tema al que se cambia; la elección se recuerda en el navegador.
 
 [[project.theme.palette]]
 scheme = "slate"
-media  = "(prefers-color-scheme: dark)"
+toggle.icon = "material/brightness-7"
+toggle.name = "Cambiar a tema claro"
+
+[[project.theme.palette]]
+scheme = "default"
 toggle.icon = "material/brightness-4"
-toggle.name = "Tema oscuro"
+toggle.name = "Cambiar a tema oscuro"
 
 # =============================================================================
 # EXTENSIONES DE MARKDOWN
@@ -145,7 +135,7 @@ toc        = { permalink = true, toc_depth = 3 }
 pymdownx.highlight = { anchor_linenums = true, line_spans = "__span", pygments_lang_class = true }
 pymdownx.inlinehilite = {}
 pymdownx.snippets     = {}
-pymdownx.superfences  = { custom_fences = [{ name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_div_format" }] }
+pymdownx.superfences  = {}
 pymdownx.tabbed = { alternate_style = true }
 pymdownx.details = {}
 pymdownx.caret = {}

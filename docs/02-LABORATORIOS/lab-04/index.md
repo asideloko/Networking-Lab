@@ -108,26 +108,8 @@ Antes de calcular subredes conviene fijar cinco ideas:
 
 ## Topología
 
-```mermaid
-graph TB
-    V1[Ventas 1 10.0.0.1/28]
-    V2[Ventas 2 10.0.0.2/28]
-    V3[Ventas 3 10.0.0.3/28]
-    I1[IT 1 10.0.0.17/29]
-    I2[IT 2 10.0.0.18/29]
-    I3[IT 3 10.0.0.19/29]
-    R["Router veth-rs: 10.0.0.25/30 · gateway Ventas 10.0.0.14/28 · gateway IT 10.0.0.22/29"]
-    SW["Switch (bridge br0, gestión 10.0.0.26/30)"]
-    Internet((Internet))
-    V1 --- SW
-    V2 --- SW
-    V3 --- SW
-    I1 --- SW
-    I2 --- SW
-    I3 --- SW
-    SW --- R
-    R --- Internet
-```
+![Diagrama 06. Topología](../../assets/diagramas/dg-06-claro.svg#only-light)
+![Diagrama 06. Topología](../../assets/diagramas/dg-06-oscuro.svg#only-dark)
 
 **Nota sobre la topología (qué diseño se representa):** el router se conecta al switch mediante **un único enlace** (`veth-rs`) que es un **puerto de acceso sin etiquetas** del bridge. **No es un enlace troncal** con VLAN y subinterfaces; ese diseño es distinto y se estudia en el laboratorio 05. Dos consecuencias:
 

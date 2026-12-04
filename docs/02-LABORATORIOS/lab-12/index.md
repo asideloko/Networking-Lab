@@ -71,30 +71,8 @@ Quedan operativos el enrutamiento entre `OnPremise` y la VPC, un *broker* que pe
 
 ## Topología
 
-```mermaid
-graph TB
-    R1[OnPremise Router]
-    APP[Servidor App]
-    DB[Servidor DB]
-    VPC[AWS VPC Router]
-    EC2[EC2 Server]
-    RDS[RDS Server]
-    ZTNA[ZTNA Broker]
-    IDP[Identity Provider simulado]
-    USER1[Usuario Remoto 1]
-    USER2[Usuario Remoto 2]
-    USER1 --- ZTNA
-    USER2 --- ZTNA
-    ZTNA --- IDP
-    ZTNA --- R1
-    ZTNA --- VPC
-    R1 --- APP
-    R1 --- DB
-    R1 --- VPC
-    VPC --- EC2
-    VPC --- RDS
-    class VPC sxCloud
-```
+![Diagrama 32. Topología](../../assets/diagramas/dg-32-claro.svg#only-light)
+![Diagrama 32. Topología](../../assets/diagramas/dg-32-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -376,19 +354,8 @@ El **proveedor de identidad (IdP)** responde a «¿quién eres y puedes acceder?
 
 **Alcance de esta práctica:** el nodo `IDP` no emite tokens, no ejecuta MFA ni valida postura; el broker aplica reglas estáticas de IP/puerto y representa una función de PEP simplificada. No hay PDP real, claims firmados, evaluación continua ni revocación de sesiones. La prueba demuestra acceso mínimo por aplicación, no una plataforma ZTNA completa.
 
-```mermaid
-sequenceDiagram
-    participant U as Usuario remoto
-    participant B as Broker ZTNA
-    participant I as IdP (identidad)
-    participant A as Aplicación
-    U->>B: Solicita acceso a la aplicación
-    B->>I: ¿Quién es y cumple las condiciones?
-    I-->>B: Identidad verificada (y estado del dispositivo)
-    B->>B: Evalúa política: usuario, aplicación, puerto
-    B->>A: Abre solo esa conexión
-    A-->>U: Respuesta (por el broker)
-```
+![Diagrama 33. Componentes de una arquitectura ZTNA real](../../assets/diagramas/dg-33-claro.svg#only-light)
+![Diagrama 33. Componentes de una arquitectura ZTNA real](../../assets/diagramas/dg-33-oscuro.svg#only-dark)
 
 ### Regla a regla: qué hace cada línea de la política
 
@@ -454,20 +421,8 @@ Una conexión `veth` **no** es una VPN ni una conexión dedicada: solo represent
 
 ### VPC con subred pública y privada
 
-```mermaid
-graph TB
-    Internet((Internet)) --- IGW[Puerta de enlace a Internet]
-    subgraph VPC["VPC 10.100.0.0/16"]
-        subgraph Publica["Subred pública"]
-            WEB[Servidor expuesto]
-        end
-        subgraph Privada["Subred privada"]
-            DB[(Base de datos)]
-        end
-    end
-    IGW --- WEB
-    WEB --- DB
-```
+![Diagrama 34. VPC con subred pública y privada](../../assets/diagramas/dg-34-claro.svg#only-light)
+![Diagrama 34. VPC con subred pública y privada](../../assets/diagramas/dg-34-oscuro.svg#only-dark)
 
 Aquí hay dos subredes (`10.100.1.0/24` aplicaciones y `10.100.2.0/24` datos), sin Internet: la diferencia pública/privada la define **qué ruta tiene cada subred** hacia la puerta de enlace.
 

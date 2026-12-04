@@ -74,33 +74,8 @@ Un cliente de la sede obtiene dirección, máscara, *gateway* y DNS por DHCP; lo
 
 La topología extiende la del laboratorio 06 agregando servidores DNS y DHCP en la sede.
 
-```mermaid
-graph TB
-    subgraph Sede_Central
-        R1[Router 1 Sede 10.0.0.1]
-        LAN1[Red Sede 10.0.0.0/24]
-        DNS[Servidor DNS 10.0.0.5]
-        DHCP[Servidor DHCP 10.0.0.6]
-        NAT[NAT/PAT Gateway]
-    end
-    subgraph Sucursal_A
-        R2[Router 2 Sucursal A 10.0.1.1]
-        LAN2[Red Sucursal A 10.0.1.0/24]
-    end
-    subgraph Sucursal_B
-        R3[Router 3 Sucursal B 10.0.2.1]
-        LAN3[Red Sucursal B 10.0.2.0/24]
-    end
-    R1 --- R2
-    R2 --- R3
-    LAN1 ---|"br-lan"| R1
-    DNS --- LAN1
-    DHCP --- LAN1
-    NAT --- R1
-    LAN2 --- R2
-    LAN3 --- R3
-    R1 --- Internet((Internet))
-```
+![Diagrama 13. Topología](../../assets/diagramas/dg-13-claro.svg#only-light)
+![Diagrama 13. Topología](../../assets/diagramas/dg-13-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -340,27 +315,13 @@ sudo ip netns exec servidorDNS dnsmasq --conf-file=/tmp/lab07/dns.conf --pid-fil
 
 Son piezas de una misma experiencia de conectividad, no temas aislados:
 
-```mermaid
-flowchart LR
-    A["DHCP: entrega dirección, máscara, gateway y DNS"] --> B["DNS: convierte nombres en direcciones"]
-    B --> C["TCP o UDP: transporta la comunicación"]
-    C --> D["NAT/PAT: permite la salida a redes externas"]
-```
+![Diagrama 14. Cómo se relacionan los cuatro servicios](../../assets/diagramas/dg-14-claro.svg#only-light)
+![Diagrama 14. Cómo se relacionan los cuatro servicios](../../assets/diagramas/dg-14-oscuro.svg#only-dark)
 
 ### Resolución DNS
 
-```mermaid
-sequenceDiagram
-    participant C as Cliente
-    participant D as Servidor DNS interno 10.0.0.5
-    participant E as DNS público (reenviador)
-    C->>D: Consulta A: servidor-interno.secops.local
-    D-->>C: Respuesta 10.0.0.20 (nombre local, sin reenviar)
-    C->>D: Consulta A: nombre externo
-    D->>E: Reenvía la consulta
-    E-->>D: Respuesta
-    D-->>C: Respuesta
-```
+![Diagrama 15. Resolución DNS](../../assets/diagramas/dg-15-claro.svg#only-light)
+![Diagrama 15. Resolución DNS](../../assets/diagramas/dg-15-oscuro.svg#only-dark)
 
 ### Paso 7: Servidor DHCP (solo DHCP)
 
@@ -440,15 +401,8 @@ sudo ip netns exec clienteDHCP nslookup google.com
 
 ### Proceso DHCP (DORA)
 
-```mermaid
-sequenceDiagram
-    participant C as Cliente (sin IP)
-    participant S as Servidor DHCP
-    C->>S: DISCOVER (broadcast): busco un servidor DHCP
-    S-->>C: OFFER: te ofrezco una dirección
-    C->>S: REQUEST (broadcast): acepto esa oferta
-    S-->>C: ACK: confirmada, con máscara, gateway, DNS y duración
-```
+![Diagrama 16. Proceso DHCP (DORA)](../../assets/diagramas/dg-16-claro.svg#only-light)
+![Diagrama 16. Proceso DHCP (DORA)](../../assets/diagramas/dg-16-oscuro.svg#only-dark)
 
 Como el cliente aún no tiene IP, usa *broadcast* (`0.0.0.0 → 255.255.255.255`, UDP 68 → 67). Por eso las solicitudes **no cruzan routers** por sí solas: para dar servicio a una sucursal desde la sede haría falta un **agente DHCP relay** (ampliación opcional, fuera del escenario principal).
 
@@ -531,18 +485,8 @@ sudo ip netns exec clienteDHCP nslookup -type=A servidor-interno.secops.local
 
 ### Establecimiento y cierre de una conexión TCP
 
-```mermaid
-sequenceDiagram
-    participant C as Cliente
-    participant S as Servidor
-    C->>S: SYN (propone abrir la conexión)
-    S-->>C: SYN-ACK (acepto)
-    C->>S: ACK (conexión establecida)
-    Note over C,S: Intercambio de datos
-    C->>S: FIN
-    S-->>C: ACK y FIN
-    C->>S: ACK (cierre)
-```
+![Diagrama 17. Establecimiento y cierre de una conexión TCP](../../assets/diagramas/dg-17-claro.svg#only-light)
+![Diagrama 17. Establecimiento y cierre de una conexión TCP](../../assets/diagramas/dg-17-oscuro.svg#only-dark)
 
 ### NAT/PAT y la tabla de conexiones
 

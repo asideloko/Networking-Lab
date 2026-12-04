@@ -42,28 +42,8 @@ El **firewall perimetral** controla el tráfico entre el interior, la DMZ e Inte
 
 Core, Distribución y Acceso describen **qué hace** cada equipo, no en qué rack está ni cuántos saltos tiene. En una sede pequeña un mismo equipo puede cumplir dos funciones (un *core* colapsado); lo importante es **no mezclar responsabilidades** sin saberlo.
 
-```mermaid
-graph TB
-    subgraph Core["CORE: transporte rápido, sin políticas complejas"]
-        C1[Core1]
-        C2[Core2]
-    end
-    subgraph Dist["DISTRIBUCIÓN: agregación, políticas y routing entre VLAN"]
-        D1[Dist1]
-        D2[Dist2]
-    end
-    subgraph Acc["ACCESO: dispositivos finales y VLAN"]
-        A1[Access1]
-    end
-    FW[Firewall perimetral]
-    C1 --- D1
-    C1 --- D2
-    C2 --- D1
-    C2 --- D2
-    D1 --- A1
-    C1 --- FW
-    C2 --- FW
-```
+![Diagrama 28. Las capas son funciones, no niveles físicos](../../assets/diagramas/dg-28-claro.svg#only-light)
+![Diagrama 28. Las capas son funciones, no niveles físicos](../../assets/diagramas/dg-28-oscuro.svg#only-dark)
 
 ## Objetivos de aprendizaje
 
@@ -90,35 +70,8 @@ Queda una sede con dos routers de núcleo (`Core1`, `Core2`), dos de distribuci�
 
 ## Topología
 
-```mermaid
-graph TB
-    Internet((Internet))
-    FW[Firewall]
-    C1[Core 1]
-    C2[Core 2]
-    D1[Dist 1]
-    D2[Dist 2]
-    A1[Access 1 switch VLAN]
-    V10[VLAN 10 Ventas]
-    V20[VLAN 20 IT]
-    V30[VLAN 30 Admin]
-    WEB[Servidor Web DMZ]
-    DNS[Servidor DNS DMZ]
-    Internet --- FW
-    FW --- C1
-    FW --- C2
-    C1 --- C2
-    C1 --- D1
-    C1 --- D2
-    C2 --- D1
-    C2 --- D2
-    D1 --- A1
-    A1 --- V10
-    A1 --- V20
-    A1 --- V30
-    FW --- WEB
-    FW --- DNS
-```
+![Diagrama 29. Topología](../../assets/diagramas/dg-29-claro.svg#only-light)
+![Diagrama 29. Topología](../../assets/diagramas/dg-29-oscuro.svg#only-dark)
 
 **Direccionamiento.** Los enlaces punto a punto del núcleo usan subredes `/30` (una por enlace, sin repetir direcciones) dentro de `10.255.0.0/16`; las LAN, VLAN y DMZ usan `10.0.0.0/16`.
 
@@ -408,12 +361,8 @@ Una arquitectura es tan disponible como su **punto único de fallo más débil**
 
 Dos caminos de capa 2 entre dos *switches* forman un **bucle**: una trama de *broadcast* circularía sin fin (en Ethernet no hay TTL). STP/RSTP elige un puente raíz y **bloquea** los puertos redundantes, dejando un árbol sin bucles; si el enlace activo falla, desbloquea el de respaldo.
 
-```mermaid
-graph LR
-    SA[Switch A raíz] ===|activo| SB[Switch B]
-    SA -.-|puerto bloqueado por STP| SB
-    SB --- H[Host]
-```
+![Diagrama 30. STP/RSTP: redundancia física sin bucles](../../assets/diagramas/dg-30-claro.svg#only-light)
+![Diagrama 30. STP/RSTP: redundancia física sin bucles](../../assets/diagramas/dg-30-oscuro.svg#only-dark)
 
 (Esquema conceptual; el Prueba 2 permite observarlo con `bridge link show`.)
 
@@ -421,12 +370,8 @@ graph LR
 
 Añadir `Access2` y `Access3` no cambia el diseño: cada nuevo *switch* se conecta con un trunk que transporta las VLAN 10, 20 y 30 y los hosts de la misma VLAN se alcanzan entre sí.
 
-```mermaid
-graph TB
-    D1[Dist1: gateway de las VLAN] --- A1[Access1]
-    D1 --- A2[Access2]
-    D1 --- A3[Access3]
-```
+![Diagrama 31. Ejemplo de crecimiento: Access2 y Access3](../../assets/diagramas/dg-31-claro.svg#only-light)
+![Diagrama 31. Ejemplo de crecimiento: Access2 y Access3](../../assets/diagramas/dg-31-oscuro.svg#only-dark)
 
 Es la **escalabilidad** del modelo jerárquico: se crece por capas sin rediseñar el núcleo. El coste es que `Dist1` concentra cada vez más dependencia (otro motivo para duplicarlo con VRRP).
 

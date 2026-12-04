@@ -50,27 +50,8 @@ Queda una topología de tres routers PE y tres P con tres LAN remotas, direccion
 
 ## Topología
 
-```mermaid
-graph TB
-    R1[PE1]
-    R2[PE2]
-    R3[PE3]
-    P1[P Router 1]
-    P2[P Router 2]
-    P3[P Router 3]
-    LAN1[Red Local 10.0.0.0/24]
-    LAN2[Red Local 10.1.0.0/24]
-    LAN3[Red Local 10.2.0.0/24]
-    R1 --- P1
-    R2 --- P2
-    R3 --- P3
-    LAN1 --- R1
-    LAN2 --- R2
-    LAN3 --- R3
-    P1 --- P2
-    P2 --- P3
-    P1 --- P3
-```
+![Diagrama 24. Topología](../../assets/diagramas/dg-24-claro.svg#only-light)
+![Diagrama 24. Topología](../../assets/diagramas/dg-24-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -305,18 +286,8 @@ sudo ip netns exec PE1 ping -c 4 192.168.1.5
 
 **PE** y **P** son **funciones** dentro de una arquitectura de proveedor, no tipos de equipo definidos por el nombre ni por el hardware: el mismo modelo de router puede ser PE en un punto y P en otro. La clasificación depende del **papel** que desempeña cada equipo.
 
-```mermaid
-graph LR
-    H1[Cliente A] --- CE1[CE]
-    CE1 --- PE1["PE (frontera)"]
-    PE1 --- P1["P (núcleo)"]
-    PE1 --- P2["P (núcleo)"]
-    P1 --- P2
-    P1 --- PE2["PE (frontera)"]
-    P2 --- PE2
-    PE2 --- CE2[CE]
-    CE2 --- H2[Cliente B]
-```
+![Diagrama 25. Red de proveedor: roles PE y P](../../assets/diagramas/dg-25-claro.svg#only-light)
+![Diagrama 25. Red de proveedor: roles PE y P](../../assets/diagramas/dg-25-oscuro.svg#only-dark)
 
 | Rol | Dónde está | Qué hace |
 |-----|------------|----------|
@@ -335,14 +306,8 @@ graph LR
 
 ### Push, swap y pop
 
-```mermaid
-graph LR
-    A["host1"] --> PE1["PE1: PUSH etiqueta 100"]
-    PE1 --> P1["P1: SWAP 100 a 200"]
-    P1 --> P3["P3: POP (penúltimo salto)"]
-    P3 --> PE3["PE3: reenvío IP"]
-    PE3 --> B["host3"]
-```
+![Diagrama 26. Push, swap y pop](../../assets/diagramas/dg-26-claro.svg#only-light)
+![Diagrama 26. Push, swap y pop](../../assets/diagramas/dg-26-oscuro.svg#only-dark)
 
 (Las etiquetas son inventadas; el recorrido corresponde a la tabla del ejemplo anterior.)
 
@@ -455,17 +420,8 @@ done
 | Qué aporta | Disponibilidad | Capacidad (y disponibilidad parcial) |
 | Cómo se configura aquí | Dos rutas con **distinta** métrica | Dos rutas con **la misma** métrica (`nexthop` múltiple) |
 
-```mermaid
-graph LR
-    subgraph Failover
-        F1[PE1] ==>|"métrica 50, activo"| F2[PE3]
-        F1 -.->|"métrica 100, en reserva"| F2
-    end
-    subgraph ECMP
-        E1[PE1] ==>|"camino 1, mismo coste"| E2[PE3]
-        E1 ==>|"camino 2, mismo coste"| E2
-    end
-```
+![Diagrama 27. Failover frente a ECMP](../../assets/diagramas/dg-27-claro.svg#only-light)
+![Diagrama 27. Failover frente a ECMP](../../assets/diagramas/dg-27-oscuro.svg#only-dark)
 
 El reparto de ECMP se hace **por flujo**, no por paquete: una sola conexión no usa dos caminos a la vez.
 

@@ -68,30 +68,8 @@ Queda un switch con VLAN 10, 20 y 30 (`10.0.10.0/24`, `10.0.20.0/24` y `10.0.30.
 
 ## Topología
 
-```mermaid
-graph TB
-    V1[Ventas 1 10.0.10.2/24]
-    V2[Ventas 2 10.0.10.3/24]
-    V3[Ventas 3 10.0.10.4/24]
-    I1[IT 1 10.0.20.2/24]
-    I2[IT 2 10.0.20.3/24]
-    I3[IT 3 10.0.20.4/24]
-    A1[Admin 1 10.0.30.2/24]
-    A2[Admin 2 10.0.30.3/24]
-    SW["Switch (bridge con VLAN filtering): puertos access VLAN 10/20/30"]
-    R["Router: subinterfaces .10 .20 .30 .99"]
-    Internet((Internet))
-    V1 --- SW
-    V2 --- SW
-    V3 --- SW
-    I1 --- SW
-    I2 --- SW
-    I3 --- SW
-    A1 --- SW
-    A2 --- SW
-    SW ---|"Trunk 802.1Q: VLAN 10, 20, 30, 99"| R
-    R --- Internet
-```
+![Diagrama 07. Topología](../../assets/diagramas/dg-07-claro.svg#only-light)
+![Diagrama 07. Topología](../../assets/diagramas/dg-07-oscuro.svg#only-dark)
 
 **Access y trunk.** Un puerto **access** pertenece a una sola VLAN; el equipo final transmite y recibe tramas **sin etiqueta** y el switch las etiqueta internamente (`pvid untagged`). Un puerto **trunk** transporta varias VLAN a la vez y las tramas viajan **con etiqueta 802.1Q** (4 bytes que incluyen el identificador de VLAN), de modo que el otro extremo sabe a qué VLAN pertenece cada una.
 
@@ -459,20 +437,8 @@ Son conceptos distintos que suelen coincidir en la práctica (una VLAN ↔ una s
 | Cómo se separa | Con rutas y máscaras | Con etiquetas 802.1Q y puertos |
 | Cómo se comunican dos | Un router o equipo de capa 3 | Un router (*Router-on-a-Stick*) o *switch* L3 |
 
-```mermaid
-graph LR
-    subgraph VLAN_10_Ventas
-        V1[Cliente 10.0.10.x]
-    end
-    subgraph VLAN_20_IT
-        V2[Cliente 10.0.20.x]
-    end
-    SW{{Switch 802.1Q}}
-    RT[Router subinterfaces .10 .20]
-    V1 --- SW
-    V2 --- SW
-    SW ===|trunk| RT
-```
+![Diagrama 08. Subred frente a VLAN](../../assets/diagramas/dg-08-claro.svg#only-light)
+![Diagrama 08. Subred frente a VLAN](../../assets/diagramas/dg-08-oscuro.svg#only-dark)
 
 Dos VLAN no se ven entre sí en capa 2 aunque estén en el mismo *switch*; para comunicarlas hace falta enrutar. **Segmentar no es lo mismo que proteger**: el filtrado entre VLAN lo decide el router.
 

@@ -55,36 +55,8 @@ Queda un firewall con política por defecto restrictiva y reglas explícitas ent
 
 La topología extiende la del laboratorio 07 agregando una DMZ y medidas de seguridad.
 
-```mermaid
-graph TB
-    subgraph Internet
-        EXT[Red Externa]
-    end
-    FW["Firewall (punto de control entre zonas)"]
-    subgraph DMZ
-        WEB[Servidor Web 10.0.99.10]
-        DNS_PUB[Servidor DNS 10.0.99.5]
-    end
-    subgraph LAN_Interna
-        R1[Router 1 Sede 10.0.0.1]
-        LAN1[Red Interna 10.0.0.0/24]
-        CLI[Cliente 10.0.0.10]
-        SRV[Servidor Interno 10.0.0.20]
-    end
-    subgraph Sucursales
-        R2[Router 2 Sucursal A 10.0.1.1]
-        R3[Router 3 Sucursal B 10.0.2.1]
-    end
-    EXT --- FW
-    FW --- WEB
-    FW --- DNS_PUB
-    FW ---|"LAN 10.0.0.254 (br-lan de R1)"| R1
-    R1 --- LAN1
-    LAN1 --- CLI
-    LAN1 --- SRV
-    R1 --- R2
-    R2 --- R3
-```
+![Diagrama 18. Topología](../../assets/diagramas/dg-18-claro.svg#only-light)
+![Diagrama 18. Topología](../../assets/diagramas/dg-18-oscuro.svg#only-dark)
 
 El **firewall es el punto de control entre las tres zonas** (Externa, DMZ e Interna): todo el tráfico entre ellas debe atravesarlo, y no basta con dibujar una conexión. Qué puede alcanzar cada zona queda definido por las reglas del Paso 8:
 
@@ -398,18 +370,8 @@ Un servidor público **no debe recibir acceso irrestricto a la red interna**: la
 
 La cadena que se aplica depende de **de dónde viene y a dónde va** el paquete:
 
-```mermaid
-flowchart TD
-    IN[/"Paquete entra por una interfaz"/] --> PRE["PREROUTING (DNAT, si existe)"]
-    PRE --> D{"¿Destino: el propio firewall?"}
-    D -- Sí --> I["Cadena INPUT"]
-    I --> L["Proceso local"]
-    D -- No --> F["Cadena FORWARD"]
-    F --> POST["POSTROUTING (SNAT/MASQUERADE)"]
-    L --> O["Cadena OUTPUT (tráfico generado por el firewall)"]
-    O --> POST
-    POST --> OUT[/"Sale por otra interfaz"/]
-```
+![Diagrama 19. Recorrido de un paquete por el firewall](../../assets/diagramas/dg-19-claro.svg#only-light)
+![Diagrama 19. Recorrido de un paquete por el firewall](../../assets/diagramas/dg-19-oscuro.svg#only-dark)
 
 ### DNAT y [SNAT](https://netfilter.org/documentation/HOWTO/NAT-HOWTO-6.html)
 

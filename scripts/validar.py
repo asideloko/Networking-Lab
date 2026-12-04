@@ -221,7 +221,7 @@ for md in sorted((docs / "02-LABORATORIOS").glob("lab-*/index.md")):
     if not meta:
         errores.append(f"{md.relative_to(docs)}: falta la cabecera con contadores (tema-meta)")
     else:
-        real = (len(titulos), len(re.findall(r"```mermaid", txt)), len(re.findall(r"^\|[ :\-|]+\|\s*$", prosa, re.M)))
+        real = (len(titulos), len(re.findall(r"^!\[Diagrama \d+\..*#only-light\)$", txt, re.M)), len(re.findall(r"^\|[ :\-|]+\|\s*$", prosa, re.M)))
         if tuple(map(int, meta.groups())) != real:
             errores.append(f"{md.relative_to(docs)}: contadores de la cabecera {tuple(map(int, meta.groups()))} no coinciden con el contenido {real}")
 
