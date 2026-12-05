@@ -89,13 +89,13 @@
 .md-typeset .md-typeset__table { position: relative; display: block; width: 100%; margin: 1.7rem 0; padding: 0;
   border: 2px solid var(--nl-tb-bd); border-radius: 16px; overflow-x: auto; background: var(--nl-tb-odd); -webkit-overflow-scrolling: touch;
   box-shadow: 0 16px 40px -22px var(--nl-glow); }
-.md-typeset .md-typeset__table table:not([class]) { display: table; width: 100%; min-width: 34rem; margin: 0; border: 0; border-collapse: collapse; background: transparent; box-shadow: none; font-size: .84rem; }
+.md-typeset .md-typeset__table table:not([class]) { display: table; width: 100%; min-width: 0; margin: 0; border: 0; border-collapse: collapse; background: transparent; box-shadow: none; }
 .md-typeset .md-typeset__table th { position: relative; overflow: hidden; background: linear-gradient(100deg, var(--nl-tb-head-a), var(--nl-tb-head-b));
-  color: var(--nl-tb-head-fg); font: 700 .78rem/1.3 var(--nl-f-head); letter-spacing: .05em; text-transform: uppercase;
-  padding: .95em 1.1em; border: 0; border-bottom: 2px solid var(--nl-tb-edge); white-space: nowrap; }
+  color: var(--nl-tb-head-fg); font: 600 1em/1.3 var(--nl-f-head); letter-spacing: 0; text-transform: none;
+  padding: .8em .9em; border: 0; border-bottom: 2px solid var(--nl-tb-edge); white-space: normal; text-align: left; }
 .md-typeset .md-typeset__table th::after { content: ""; position: absolute; inset: 0; pointer-events: none; will-change: transform;
   background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.16) 50%, transparent 65%); animation: nl-slide 5.5s ease-in-out infinite; }
-.md-typeset .md-typeset__table td { color: var(--nl-tb-fg); padding: .8em 1.1em; border: 0; border-bottom: 1px solid var(--nl-tb-line); vertical-align: top; transition: background .2s, box-shadow .2s; }
+.md-typeset .md-typeset__table td { color: var(--nl-tb-fg); padding: .7em .9em; border: 0; border-bottom: 1px solid var(--nl-tb-line); vertical-align: top; transition: background .2s, box-shadow .2s; }
 .md-typeset .md-typeset__table tbody tr:nth-child(odd)  td { background: var(--nl-tb-odd); }
 .md-typeset .md-typeset__table tbody tr:nth-child(even) td { background: var(--nl-tb-even); }
 .md-typeset .md-typeset__table td:first-child { font-weight: 700; color: var(--nl-tb-first); }
@@ -103,6 +103,19 @@
 .md-typeset .md-typeset__table tbody tr:hover td, .md-typeset .md-typeset__table tbody tr:active td { background: var(--nl-tb-hover); }
 .md-typeset .md-typeset__table tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 var(--nl-tb-edge); }
 .md-typeset .md-typeset__table td code { background: var(--nl-code-bg); color: var(--nl-code-fg); border: 1px solid var(--nl-tb-line); border-radius: 6px; padding: .05em .4em; }
+
+/* Tabla apilada: solo cuando no cabe ni con texto compacto. Cada fila pasa a ser un bloque «etiqueta + valor».
+   Sin silabeo, alineada a la izquierda, ocupa el ancho disponible y nunca lo supera. */
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] { display: block; width: 100%; font-size: .9em; }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] tbody { display: block; }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] tr { display: block; border-bottom: 2px solid var(--nl-tb-edge); }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] tbody tr:last-child { border-bottom: 0; }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] td { display: block; width: auto; padding: .45em .8em; border: 0; }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] td:first-child { padding-top: .7em; font-size: 1.05em; box-shadow: inset 0 -1px 0 var(--nl-tb-line); }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] td:last-child { padding-bottom: .75em; }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] td:not(:first-child)::before { content: attr(data-label); display: block; margin-bottom: .1em; font: 600 .82em/1.3 var(--nl-f-head); color: var(--nl-tb-edge); }
+.md-typeset .md-typeset__table table[data-nl-fit="stack"] td[data-label=""]::before { display: none; }
 
 /* =====================================================
    TERMINALES: ventana oscura en ambos temas, con aro de luz giratorio (solo transform/opacity)

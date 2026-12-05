@@ -163,9 +163,11 @@
     return new URL(raw, document.baseURI).href;
   }
   function isSVGNode(node) {
+    if (node && node.nlSvg) return true; // nodo virtual (tablas): genera su SVG al pedirlo, ver nl-tablas.js
     return !!(node && (node.tagName.toLowerCase() === "svg" || /\.svg(?:[?#]|$)/i.test((node.getAttribute("src") || node.currentSrc || node.src || ""))));
   }
   function svgMarkup(node) {
+    if (node && node.nlSvg) return node.nlSvg(node.theme);
     if (node.tagName && node.tagName.toLowerCase() === "svg") {
       var c = node.cloneNode(true);
       c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
@@ -233,6 +235,23 @@
       downloadButton.disabled = true; status.textContent = "Preparando PNG…"; status.classList.remove("is-error");
       toPNG(node, name).then(function () { status.textContent = "Descarga preparada"; }).catch(showError).then(function () { downloadButton.disabled = false; });
     });
+    if (node && node.nlSvg) {
+      var base = name.replace(/\.png$/, "");
+      vb("down", "SVG", function () {
+        status.classList.remove("is-error");
+        node.nlSvg(node.theme).then(function (svg) { downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), base + "-" + node.theme + ".svg"); status.textContent = "Descarga preparada"; }).catch(showError);
+      });
+      var tgl = vb("full", node.theme === "slate" ? "Tema claro" : "Tema oscuro", function () {
+        node.theme = node.theme === "slate" ? "default" : "slate";
+        tgl.querySelector("span").textContent = node.theme === "slate" ? "Tema claro" : "Tema oscuro";
+        status.textContent = "Generando…"; status.classList.remove("is-error");
+        node.nlSvg(node.theme).then(function (src) {
+          var parsed = new DOMParser().parseFromString(src, "image/svg+xml");
+          st.innerHTML = ""; S = 1; X = Y = 0;
+          mountVector(document.importNode(parsed.documentElement, true)); status.textContent = "";
+        }).catch(showError);
+      });
+    }
     vb("close", "Cerrar", function () { v._close(); });
     var el;
     function mountVector(svg) {
@@ -293,8 +312,36 @@
     });
   }
 
+  /* ================= TABLAS: ajuste al ancho disponible ================= */
+  function fitTable(t) {
+    var w = t.closest(".md-typeset__table") || t.closest(".md-typeset__scrollwrap") || t.parentNode;
+    var over = function () { return w.scrollWidth > w.clientWidth + 1; };
+    var tipo = t.getAttribute("data-nl-tipo");
+    t.removeAttribute("data-nl-fit");
+    // móvil: defs / cmp se resuelven solo con CSS (nl-tablas.css, tarjetas), sin reducir fuente ni desplazar de lado
+    if (window.matchMedia("(max-width: 40em)").matches && /^(defs|cmp)$/.test(tipo || "")) return;
+    if (!over()) return;
+    for (var n = 1; n <= 2; n++) { t.setAttribute("data-nl-fit", String(n)); if (!over()) return; }
+    var heads = $$("thead th", t).map(function (h) { return h.textContent.trim(); });
+    $$("tbody tr", t).forEach(function (r) { $$("td", r).forEach(function (c, i) { c.setAttribute("data-label", heads[i] || ""); }); });
+    t.setAttribute("data-nl-fit", "stack");
+  }
+  var fitQueued = false;
+  function fitTables() {
+    if (fitQueued) return; fitQueued = true;
+    requestAnimationFrame(function () { fitQueued = false; $$(".md-typeset table").forEach(fitTable); });
+  }
+  function initTables() {
+    fitTables();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTables);
+    if (!window._nlTablesBound) { window._nlTablesBound = true; window.addEventListener("resize", fitTables); window.addEventListener("orientationchange", fitTables); window.addEventListener("load", fitTables); }
+  }
+
+  window.NL = window.NL || {};
+  window.NL.openVisor = openVisor; window.NL.downloadBlob = downloadBlob; window.NL.ICON = ICON; window.NL.ce = ce;
+
   /* ================= arranque ================= */
-  function init() { initTerms(); initFigs(); }
+  function init() { initTerms(); initFigs(); initTables(); }
   if (window.document$) window.document$.subscribe(init);
   else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

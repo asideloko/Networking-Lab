@@ -15,12 +15,14 @@ use_directory_urls = false
 extra_css = [
   "stylesheets/nl.css",
   "stylesheets/nl-flow.css",
+  "stylesheets/nl-tablas.css",
 ]
 
 extra_javascript = [
   "javascripts/custom.js",
   "javascripts/copyright.js",
   "javascripts/nl.js",
+  "javascripts/nl-tablas.js",
   "javascripts/nl-flow.js",
 ]
 
