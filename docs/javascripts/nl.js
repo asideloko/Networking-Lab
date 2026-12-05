@@ -249,12 +249,12 @@
         node.nlSvg(node.theme).then(function (src) {
           var parsed = new DOMParser().parseFromString(src, "image/svg+xml");
           st.innerHTML = ""; S = 1; X = Y = 0;
-          mountVector(document.importNode(parsed.documentElement, true)); status.textContent = "";
+          mountVector(document.importNode(parsed.documentElement, true)); ap(); status.textContent = "";
         }).catch(showError);
       });
     }
     vb("close", "Cerrar", function () { v._close(); });
-    var el;
+    var el, vbase = null;
     function mountVector(svg) {
       var vb = svg.getAttribute("viewBox");
       if (!vb) {
@@ -263,19 +263,18 @@
       }
       svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
       svg.removeAttribute("width"); svg.removeAttribute("height");
-      svg.style.width = "min(96vw, calc(82vh * var(--nl-svg-ratio, 1)))";
-      svg.style.height = "min(82vh, calc(96vw / var(--nl-svg-ratio, 1)))";
-      svg.style.maxWidth = "96vw"; svg.style.maxHeight = "82vh";
-      svg.style.display = "block"; svg.style.flex = "none"; svg.style.transformOrigin = "center center";
+      /* El SVG llena el escenario y el zoom cambia su viewBox: el navegador lo vuelve a dibujar como vector en cada nivel.
+         Con transform: scale() (y will-change) lo estiraba como un mapa de bits ya dibujado, y se veía borroso. */
+      svg.style.cssText += ";position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;display:block;overflow:hidden;will-change:auto;text-rendering:geometricPrecision;";
       var nums = svg.getAttribute("viewBox").trim().split(/[\s,]+/).map(Number);
-      if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) svg.style.setProperty("--nl-svg-ratio", String(nums[2] / nums[3]));
+      vbase = (nums.length === 4 && nums[2] > 0 && nums[3] > 0) ? nums : null;
       st.appendChild(svg); el = svg;
     }
     if (node.tagName && node.tagName.toLowerCase() === "svg" && !node.getAttribute("data-nl-src")) mountVector(node.cloneNode(true));
     else if (isSVGNode(node)) {
       svgMarkup(node).then(function (src) {
         var parsed = new DOMParser().parseFromString(src, "image/svg+xml");
-        mountVector(document.importNode(parsed.documentElement, true));
+        mountVector(document.importNode(parsed.documentElement, true)); ap();
       }).catch(showError);
     } else {
       el = new Image(); el.src = node.currentSrc || node.src; el.alt = node.getAttribute("alt") || ""; st.appendChild(el);
@@ -283,7 +282,16 @@
     v.appendChild(bar); v.appendChild(st); v.appendChild(status);
     v.appendChild(ce("div", "nl-visor__hint", "Pellizca o usa la rueda para ampliar · doble toque para restablecer"));
     var S = 1, X = 0, Y = 0, pts = {}, d0 = 0, s0 = 1;
-    function ap() { if (el) el.style.transform = "translate(" + X + "px," + Y + "px) scale(" + S + ")"; }
+    function ap() {
+      if (!el) return;
+      if (!vbase) { el.style.transform = "translate(" + X + "px," + Y + "px) scale(" + S + ")"; return; }
+      var r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+      var k = Math.min(r.width / vbase[2], r.height / vbase[3]) * S;           // px de pantalla por unidad del dibujo
+      var vw = r.width / k, vh = r.height / k;
+      var cx = vbase[0] + vbase[2] / 2 - X / k, cy = vbase[1] + vbase[3] / 2 - Y / k;
+      el.setAttribute("viewBox", (cx - vw / 2) + " " + (cy - vh / 2) + " " + vw + " " + vh);
+    }
+    var onResize = function () { ap(); }; window.addEventListener("resize", onResize);
     st.addEventListener("wheel", function (e) { e.preventDefault(); S = Math.min(8, Math.max(1, S * (e.deltaY < 0 ? 1.12 : .89))); if (S === 1) X = Y = 0; ap(); }, { passive: false });
     st.addEventListener("dblclick", function () { S = 1; X = Y = 0; ap(); });
     st.addEventListener("pointerdown", function (e) { st.setPointerCapture(e.pointerId); pts[e.pointerId] = { x: e.clientX, y: e.clientY }; var k = Object.keys(pts); if (k.length === 2) { d0 = Math.hypot(pts[k[0]].x - pts[k[1]].x, pts[k[0]].y - pts[k[1]].y); s0 = S; } });
@@ -295,8 +303,8 @@
     });
     function up(e) { delete pts[e.pointerId]; }
     st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
-    v._close = function () { v.remove(); document.documentElement.style.overflow = ""; };
-    document.documentElement.style.overflow = "hidden"; document.body.appendChild(v);
+    v._close = function () { window.removeEventListener("resize", onResize); v.remove(); document.documentElement.style.overflow = ""; };
+    document.documentElement.style.overflow = "hidden"; document.body.appendChild(v); ap();
   }
   function initFigs() {
     var sel = ".md-typeset img, .md-typeset svg.nl-topo";

@@ -433,7 +433,10 @@ body::before {
 
 /* Visor SVG: el original vectorial se conserva íntegro al ampliar y exportar. */
 .nl-visor__stage { min-width: 0; min-height: 0; }
-.nl-visor__stage > svg { overflow: visible; image-rendering: auto; }
+.nl-visor { }
+.nl-visor__stage { position: relative; }
+.nl-visor__stage > svg { overflow: hidden; will-change: auto; }
 .nl-visor__status { min-height: 1.1em; text-align: center; color: var(--nl-soft); font-size: .78rem; padding: .15rem .8rem; }
 .nl-visor__status.is-error { color: #ff7777; }
 .nl-visor__bar button:disabled, .nl-fig__tools button:disabled { opacity: .55; cursor: progress; }
+.nl-fig > svg.nl-diag { text-rendering: geometricPrecision; will-change: auto; }
