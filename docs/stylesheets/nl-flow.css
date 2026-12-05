@@ -21,7 +21,7 @@
 .nl-pa:not(.nl-vis) *::before, .nl-pa:not(.nl-vis) *::after { animation-play-state: paused !important; }
 
 /* ---------- Cabecera: línea de luz estática ---------- */
-.md-header::after {
+.md-header::after { 
   content: "";
   position: absolute;
   left: 0;
@@ -39,11 +39,6 @@
     transparent
   );
 }
-
-/* ---------- Cabecera: línea de luz que recorre el borde ---------- */
-.md-header::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 45%; height: 2px; pointer-events: none; will-change: transform;
-  background: linear-gradient(90deg, transparent, var(--nl-accent), var(--nl-accent-2), var(--nl-accent), transparent);
-  animation: nl-sweep 4.5s linear infinite; }
 
 /* ---------- Revelado único de bloques ---------- */
 /* Solo opacidad: evita competir con transformaciones de hover, zoom y estados activos. */
