@@ -20,10 +20,25 @@
 .nl-pa:not(.nl-vis), .nl-pa:not(.nl-vis) *, .nl-pa:not(.nl-vis)::before, .nl-pa:not(.nl-vis)::after,
 .nl-pa:not(.nl-vis) *::before, .nl-pa:not(.nl-vis) *::after { animation-play-state: paused !important; }
 
-/* ---------- Barra de progreso de lectura ---------- */
-#nl-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; pointer-events: none;
-  transform-origin: 0 50%; transform: scaleX(var(--p, 0));
-  background: linear-gradient(90deg, var(--nl-brand), var(--nl-accent-2) 80%, #ffffff); box-shadow: 0 0 8px rgba(139,92,255,.55); }
+/* ---------- Cabecera: línea de luz estática ---------- */
+.md-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 45%;
+  height: 2px;
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--nl-accent),
+    var(--nl-accent-2),
+    var(--nl-accent),
+    transparent
+  );
+}
 
 /* ---------- Cabecera: línea de luz que recorre el borde ---------- */
 .md-header::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 45%; height: 2px; pointer-events: none; will-change: transform;
