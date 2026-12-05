@@ -168,14 +168,15 @@
   }
   function svgMarkup(node) {
     if (node && node.nlSvg) return node.nlSvg(node.theme);
-    if (node.tagName && node.tagName.toLowerCase() === "svg") {
+    var origen = node.getAttribute && node.getAttribute("data-nl-src");
+    if (node.tagName && node.tagName.toLowerCase() === "svg" && !origen) {
       var c = node.cloneNode(true);
       c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       c.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
       return Promise.resolve(new XMLSerializer().serializeToString(c));
     }
     if (!isSVGNode(node)) return Promise.resolve(null);
-    return fetch(svgSourceURL(node), { cache: "force-cache" }).then(function (r) {
+    return fetch(origen || svgSourceURL(node), { cache: "force-cache" }).then(function (r) {
       if (!r.ok) throw new Error("No se pudo obtener el archivo SVG (" + r.status + ")");
       return r.text();
     }).then(function (src) {
@@ -270,7 +271,7 @@
       if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) svg.style.setProperty("--nl-svg-ratio", String(nums[2] / nums[3]));
       st.appendChild(svg); el = svg;
     }
-    if (node.tagName && node.tagName.toLowerCase() === "svg") mountVector(node.cloneNode(true));
+    if (node.tagName && node.tagName.toLowerCase() === "svg" && !node.getAttribute("data-nl-src")) mountVector(node.cloneNode(true));
     else if (isSVGNode(node)) {
       svgMarkup(node).then(function (src) {
         var parsed = new DOMParser().parseFromString(src, "image/svg+xml");
@@ -303,12 +304,41 @@
       if (n.closest(".nl-fig, .sx-hero, .twemoji, .nl-visor, .md-button, .nl-no")) return;
       if (n.tagName === "IMG" && n.complete && n.naturalWidth && n.naturalWidth < 140) return;
       var fig = ce("div", "nl-fig"); n.parentNode.insertBefore(fig, n); fig.appendChild(n);
+      var cur = n, solo = /#only-(light|dark)$/.exec(n.getAttribute("src") || "");
+      if (solo) fig.setAttribute("data-only", solo[1]);
       var tools = ce("div", "nl-fig__tools");
       var name = ((n.getAttribute("alt") || "diagrama").toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, "-").replace(/^-|-$/g, "") || "diagrama") + ".png";
       function tb(icon, label, fn) { var b = ce("button", "nl-fig__btn", ICON[icon] + "<span>" + label + "</span>"); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.addEventListener("click", fn); tools.appendChild(b); return b; }
-      tb("full", "Pantalla completa", function () { openVisor(n, name); });
-      var dl = tb("down", "PNG", function () { dl.disabled = true; toPNG(n, name).catch(function (e) { window.alert(e.message || "No se pudo descargar el diagrama"); }).then(function () { dl.disabled = false; }); });
+      tb("full", "Pantalla completa", function () { openVisor(cur, name); });
+      var dl = tb("down", "PNG", function () { dl.disabled = true; toPNG(cur, name).catch(function (e) { window.alert(e.message || "No se pudo descargar el diagrama"); }).then(function () { dl.disabled = false; }); });
       fig.appendChild(tools);
+      if (n.tagName === "IMG") inlineSVG(n).then(function (svg) { if (svg) cur = svg; }).catch(function () { /* se queda la imagen */ });
+    });
+  }
+
+  /* Diagramas SVG: se incrustan como SVG real. Como <img>, el navegador los rasteriza una vez y los reescala (borrosos al
+     mostrarse a menos de su tamaño); incrustados se dibujan siempre como vector al tamaño de pantalla, igual que en el visor. */
+  var dgN = 0;
+  function inlineSVG(img) {
+    var src = svgSourceURL(img);
+    if (!/\.svg$/i.test(src)) return Promise.resolve(null);
+    return fetch(src, { cache: "force-cache" }).then(function (r) {
+      if (!r.ok) throw new Error("SVG " + r.status);
+      return r.text();
+    }).then(function (txt) {
+      var pre = "dg" + (++dgN) + "-", ids = [];
+      txt = txt.replace(/<style id="f">[\s\S]*?<\/style>/, ""); // Bai Jamjuree ya la carga la página; el original sigue teniendo las fuentes para PNG/SVG
+      txt.replace(/\sid="([^"]+)"/g, function (m, i) { ids.push(i); return m; });
+      ids.forEach(function (i) { txt = txt.split('id="' + i + '"').join('id="' + pre + i + '"').split("url(#" + i + ")").join("url(#" + pre + i + ")").split('href="#' + i + '"').join('href="#' + pre + i + '"'); });
+      var doc = new DOMParser().parseFromString(txt, "image/svg+xml");
+      if (!doc.documentElement || doc.documentElement.localName !== "svg" || doc.querySelector("parsererror")) throw new Error("SVG no válido");
+      var svg = document.importNode(doc.documentElement, true);
+      svg.setAttribute("class", "nl-diag"); svg.setAttribute("data-nl-src", src); svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", img.getAttribute("alt") || svg.getAttribute("aria-label") || "Diagrama");
+      svg.removeAttribute("width"); svg.removeAttribute("height");
+      if (!img.parentNode) return null;
+      img.parentNode.replaceChild(svg, img);
+      return svg;
     });
   }
 

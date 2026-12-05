@@ -300,6 +300,9 @@ body::before {
 /* Diagramas SVG (Bai Jamjuree incrustada): variante clara u oscura según el tema del sitio */
 [data-md-color-scheme="default"] .md-typeset img[src$="#only-dark"],
 [data-md-color-scheme="slate"] .md-typeset img[src$="#only-light"] { display: none; }
+/* diagramas incrustados: la variante del otro tema se oculta junto con su marco (si no, quedaba una franja vacía) */
+[data-md-color-scheme="default"] .nl-fig[data-only="dark"],
+[data-md-color-scheme="slate"] .nl-fig[data-only="light"] { display: none; }
 .md-typeset img[src*="/diagramas/dg-"] { display: block; margin: 1.2rem auto; max-width: 100%; height: auto; }
 
 

@@ -3,7 +3,6 @@
 
 @keyframes nl-rot     { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
 @keyframes nl-slide   { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-@keyframes nl-sweep   { from { transform: translateX(-100%); } to { transform: translateX(230%); } }
 @keyframes nl-flow-x  { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
 @keyframes nl-in      { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nl-live    { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.65); } 70%, 100% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } }
@@ -22,22 +21,9 @@
 
 /* ---------- Cabecera: línea de luz estática ---------- */
 .md-header::after { 
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 45%;
-  height: 2px;
-  pointer-events: none;
-
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--nl-accent),
-    var(--nl-accent-2),
-    var(--nl-accent),
-    transparent
-  );
+  content: "";   position: absolute; left: 0; bottom: -1px; width: 45%; height: 2px;  pointer-events: none;
+  background: linear-gradient( 90deg, transparent, var(--nl-accent), var(--nl-accent-2), var(--nl-accent), transparent
+ );
 }
 
 /* ---------- Revelado único de bloques ---------- */
