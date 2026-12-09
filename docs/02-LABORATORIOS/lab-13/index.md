@@ -69,24 +69,8 @@ Quedan operativos un equipo `NOC` con herramientas de diagnóstico, un `AppServe
 
 ## Topología
 
-```mermaid
-graph TB
-    MON[NOC 10.0.0.100]
-    SIEM[SIEM 10.0.0.200]
-    R1[OnPremise Router 10.0.0.1]
-    APP[Servidor App 10.0.0.10]
-    DB[Servidor DB 10.0.0.20]
-    VPC[VPC AWS 10.100.0.0/16]
-    EC2[EC2 Server 10.100.1.10]
-    MON --- R1
-    SIEM --- R1
-    APP --- R1
-    DB --- R1
-    R1 --- VPC
-    EC2 --- VPC
-    R1 --- Internet
-    class Internet sxExternal
-```
+![Diagrama 35. Topología](../../assets/diagramas/dg-35-claro.svg#only-light)
+![Diagrama 35. Topología](../../assets/diagramas/dg-35-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -414,19 +398,8 @@ Si `chronyc` no está instalado o no hay un cliente NTP activo, documenta esa li
 
 Los comandos de este laboratorio cobran sentido cuando se usan **en un orden**: de lo más simple a lo más específico, descartando capas.
 
-```mermaid
-flowchart TD
-    S["Síntoma: el usuario no accede al servicio"] --> A{"¿Hay conectividad IP? ping a la IP"}
-    A -- No --> R{"¿Hay ruta y gateway? ip route, traceroute"}
-    A -- Sí --> N{"¿Resuelve el nombre? dig"}
-    N -- No --> DNS["Problema de DNS"]
-    N -- Sí --> P{"¿El puerto responde? nc -zv, ss"}
-    P -- No --> FW["Firewall o servicio caído"]
-    P -- Sí --> Q{"¿Va lento? iperf3, mtr"}
-    Q -- Sí --> PERF["Rendimiento: pérdida, MTU, congestión"]
-    R --> LNK["Enlace, ruta o gateway"]
-    class DNS,FW,LNK,PERF sxMonitor
-```
+![Diagrama 36. Del síntoma a la causa: método de diagnóstico](../../assets/diagramas/dg-36-claro.svg#only-light)
+![Diagrama 36. Del síntoma a la causa: método de diagnóstico](../../assets/diagramas/dg-36-oscuro.svg#only-dark)
 
 | Síntoma | Capa o mecanismo | Herramientas | Causas posibles |
 |---------|------------------|--------------|-----------------|

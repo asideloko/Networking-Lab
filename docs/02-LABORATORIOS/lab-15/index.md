@@ -79,52 +79,15 @@ Queda una red de sede y sucursal con direccionamiento VLSM, enlaces `/30` princi
 
 ## Topología
 
-```mermaid
-graph TB
-    Internet((Internet host))
-    R1[R1 Sede]
-    R2[R2 Respaldo y Sucursal]
-    SW[Switch Servidores]
-    FIN[Finanzas]
-    VEN[Ventas]
-    GES[Gestion]
-    SRV[Servidores]
-    SUC[Sucursal]
-    Internet --- R1
-    R1 --- FIN
-    R1 --- VEN
-    R1 --- GES
-    R1 ---|Enlace A y B| R2
-    R1 --- SW
-    R2 --- SW
-    SW --- SRV
-    R2 --- SUC
-```
+![Diagrama 39. Topología](../../assets/diagramas/dg-39-claro.svg#only-light)
+![Diagrama 39. Topología](../../assets/diagramas/dg-39-oscuro.svg#only-dark)
 
 ### Mapa del escenario: redes, *gateways* y caminos
 
 El diagrama anterior muestra los equipos; este muestra **qué red cuelga de cada interfaz** y **por dónde puede viajar** el tráfico. Es la referencia visual para leer los apartados 15.1 a 15.8:
 
-```mermaid
-graph TB
-    NET((Internet: el host 192.168.100.2))
-    subgraph R1["R1 (sede)"]
-        W1["WAN veth-r1-wan 192.168.100.1"]
-        F1["Finanzas .1 (10.0.1.0/25)"]
-        V1["Ventas .129 (10.0.1.128/26)"]
-        G1["Gestión .193 (10.0.1.192/28)"]
-        S1["Servidores veth-r1srv (10.0.0.0/24)"]
-    end
-    subgraph R2["R2 (respaldo y sucursal)"]
-        S2["Servidores veth-r2srv"]
-        SU["Sucursal .1 (10.0.2.0/24)"]
-    end
-    NET --- W1
-    R1 ===|"Enlace A 10.0.1.208/30 (principal)"| R2
-    R1 -.-|"Enlace B 10.0.1.212/30 (respaldo)"| R2
-    S1 --- SW[Switch de servidores]
-    S2 --- SW
-```
+![Diagrama 40. Mapa del escenario: redes, gateways y caminos](../../assets/diagramas/dg-40-claro.svg#only-light)
+![Diagrama 40. Mapa del escenario: redes, gateways y caminos](../../assets/diagramas/dg-40-oscuro.svg#only-dark)
 
 Tres ideas para leerlo: (1) la **única salida a Internet** es la WAN de R1 (R2 sale por R1); (2) hay **dos caminos** R1–R2 (A principal, B respaldo) y OSPF decide cuál usar; (3) el **segmento de servidores es compartido** por R1 y R2, y es ahí donde VRRP mueve la IP virtual del *gateway*.
 
@@ -779,18 +742,8 @@ vrrp_instance SERVIDORES {
 
 ### Cambio de *master* y *backup*
 
-```mermaid
-sequenceDiagram
-    participant S as srv (gateway 10.0.0.1)
-    participant R1 as R1 (prioridad 100)
-    participant R2 as R2 (prioridad 90)
-    R1->>R2: Anuncios VRRP cada 1 s (R1 es MASTER y tiene 10.0.0.1)
-    S->>R1: Tráfico hacia el gateway 10.0.0.1
-    Note over R1: Falla el servicio VRRP de R1
-    R2->>R2: Deja de oír anuncios y pasa a MASTER
-    R2->>S: ARP gratuito: 10.0.0.1 ahora está en R2
-    S->>R2: El mismo gateway 10.0.0.1, otro equipo detrás
-```
+![Diagrama 41. Cambio de master y backup](../../assets/diagramas/dg-41-claro.svg#only-light)
+![Diagrama 41. Cambio de master y backup](../../assets/diagramas/dg-41-oscuro.svg#only-dark)
 
 ### Dos casos que no deben confundirse
 

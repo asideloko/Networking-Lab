@@ -13,13 +13,8 @@ Este método se aplica progresivamente en los laboratorios y proporciona una bas
 
 ## El esquema en cinco pasos
 
-```mermaid
-flowchart LR
-    A(["1. Síntoma"]) --> B["2. Capa o mecanismo"]
-    B --> C["3. Herramientas"]
-    C --> D["4. Evidencia"]
-    D --> E(["5. Conclusión técnica"])
-```
+![Diagrama 44. El esquema en cinco pasos](../assets/diagramas/dg-44-claro.svg#only-light)
+![Diagrama 44. El esquema en cinco pasos](../assets/diagramas/dg-44-oscuro.svg#only-dark)
 
 | Paso | Pregunta | Ejemplo: «el usuario no puede acceder a un servicio» |
 |------|----------|--------------------------------------------------------|
@@ -31,21 +26,8 @@ flowchart LR
 
 ## De lo simple a lo específico
 
-```mermaid
-flowchart TD
-    S(["Síntoma"]) --> A{"¿Responde ping a la IP?"}
-    A -- No --> B{"¿Hay ruta y gateway? ip route get, traceroute"}
-    B -- No --> B1["Ruta, gateway o enlace"]
-    B -- Sí --> B2["Filtrado ICMP o equipo apagado: capturar con tcpdump"]
-    A -- Sí --> C{"¿Resuelve el nombre? dig"}
-    C -- No --> C1["DNS"]
-    C -- Sí --> D{"¿Abre el puerto? nc -zv, ss"}
-    D -- No --> D1["Firewall o servicio"]
-    D -- Sí --> E{"¿Va lento? iperf3, mtr"}
-    E -- Sí --> E1["Pérdida, MTU o saturación"]
-    E -- No --> E2["Aplicación"]
-    class B1,B2,C1,D1,E1 sxMonitor
-```
+![Diagrama 45. De lo simple a lo específico](../assets/diagramas/dg-45-claro.svg#only-light)
+![Diagrama 45. De lo simple a lo específico](../assets/diagramas/dg-45-oscuro.svg#only-dark)
 
 ## Síntomas, herramientas y causas
 

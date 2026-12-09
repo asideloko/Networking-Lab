@@ -1,0 +1,197 @@
+/* ==========================================================================
+   NETWORKING (libro) · Rasgos de familia con NETWORKING Lab
+   Se carga al final: toma las variables de secopsmx-tokens.css y las aplica
+   a la cabecera, el enlace cruzado, los botones, el pie y las paletas.
+   Rasgo propio del libro: el hero morado alineado a la izquierda (extra.css).
+   ========================================================================== */
+
+/* ---------- 1 · Las variables del libro (--sx-*) y de Material leen del bloque común ---------- */
+[data-md-color-scheme] {
+  --md-text-font: var(--so-f-body);
+  --md-code-font: var(--so-f-code);
+
+  --md-default-bg-color: var(--so-bg);
+  --md-default-bg-color--light: var(--so-panel-2);
+  --md-default-bg-color--lighter: var(--so-panel-2);
+  --md-default-bg-color--lightest: var(--so-panel-2);
+  --md-default-fg-color: var(--so-text);
+  --md-default-fg-color--light: var(--so-soft);
+  --md-default-fg-color--lighter: var(--so-mute);
+  --md-default-fg-color--lightest: var(--so-line);
+  --md-typeset-color: var(--so-text);
+  --md-typeset-a-color: var(--so-link);
+  --md-primary-fg-color: var(--so-brand);
+  --md-primary-fg-color--light: var(--so-brand);
+  --md-primary-fg-color--dark: var(--so-brand);
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: var(--so-link-h);
+  --md-accent-fg-color--transparent: var(--so-glow);
+  --md-code-bg-color: var(--so-code-bg);
+  --md-code-fg-color: var(--so-code-fg);
+  --md-footer-bg-color: var(--so-panel-2);
+  --md-footer-bg-color--dark: var(--so-panel-2);
+
+  --sx-ink: var(--so-text);
+  --sx-h: var(--so-h1);
+  --sx-h1: var(--so-h1);
+  --sx-h-accent: var(--so-h2);
+  --sx-th-bg: var(--so-brand);
+  --sx-zebra: color-mix(in srgb, var(--so-panel-2) 55%, transparent);
+  --sx-row-line: var(--so-line);
+  --sx-lilac: var(--so-chip);
+  --sx-mist: var(--so-panel-2);
+  --sx-card-bg: var(--so-panel-2);
+  --sx-card-line: var(--so-line);
+  --sx-night: var(--so-brand);
+}
+
+/* Fondo: neutro y homogéneo; se retira el degradado morado del tema oscuro */
+[data-md-color-scheme="slate"] body,
+body[data-md-color-scheme="slate"] { background-color: var(--so-bg); background-image: none; }
+[data-md-color-scheme="default"] body,
+body[data-md-color-scheme="default"] { background-color: var(--so-bg); }
+.md-main { background: transparent; }
+
+/* ---------- 2 · Cabecera común: neutra, con línea morada fina ---------- */
+.md-header,
+[data-md-color-scheme="slate"] .md-header,
+[data-md-color-scheme="default"] .md-header {
+  background: color-mix(in srgb, var(--so-bg) 96%, transparent) !important;
+  background-image: none !important;
+  color: var(--so-text);
+  border-bottom: 1px solid var(--so-line);
+  box-shadow: none;
+}
+.md-header__title, .md-header__title .md-ellipsis, .md-header a {
+  font-family: var(--so-f-head); font-weight: 700; letter-spacing: .04em; color: var(--so-text);
+}
+.md-header__title { font-size: .8rem; }
+.md-header__button { color: var(--so-text); }
+.md-header__button:hover { color: var(--so-link-h); }
+.md-search__form { background: var(--so-panel-2); border-radius: var(--so-radius-sm); }
+.md-search__input, .md-search__input::placeholder { color: var(--so-text); }
+.md-search__icon { color: var(--so-soft); }
+.md-search__output { background: var(--so-panel); border: 1px solid var(--so-line); }
+
+/* Línea de luz fija (sustituye el barrido animado de motion.css) */
+.md-header::after {
+  content: ""; position: absolute; left: 0; bottom: -1px; width: 100%; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--so-accent), var(--so-accent-2), var(--so-accent), transparent);
+  background-size: 100% 100%; animation: none;
+}
+
+/* Barra de progreso de lectura: mismo trazo que el laboratorio */
+.sx-progress {
+  height: 3px; animation: none; background-size: 100% 100%;
+  background: linear-gradient(90deg, var(--so-brand), var(--so-accent-2) 80%, #ffffff);
+  box-shadow: 0 0 8px rgba(139, 92, 255, .55);
+}
+
+/* ---------- 3 · Enlace cruzado «Libro · Laboratorios» (mismo lugar y marcado en ambos sitios) ---------- */
+.so-switch {
+  display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 3px; margin-inline: .4rem;
+  background: var(--so-panel-2); border: 1px solid var(--so-line); border-radius: 999px;
+  font-family: var(--so-f-head);
+}
+.so-switch a {
+  display: inline-flex; align-items: center; min-height: 30px; padding: 0 .85em; border-radius: 999px;
+  font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--so-soft); text-decoration: none; white-space: nowrap;
+  transition: background .2s, color .2s;
+}
+.so-switch a:hover { color: var(--so-link-h); }
+.so-switch a[aria-current="page"] { background: var(--so-brand); color: #ffffff; cursor: default; }
+@media (max-width: 40em) {
+  .so-switch { margin-inline: .15rem; }
+  .so-switch a { padding: 0 .6em; font-size: .6rem; letter-spacing: .03em; }
+  .md-header__title { display: none; }   /* en teléfono el logo identifica el sitio y deja sitio al selector */
+}
+
+/* ---------- 4 · Aviso superior, botones y pie ---------- */
+.md-banner, [data-md-color-scheme="slate"] .md-banner {
+  background: var(--so-panel-2) !important; color: var(--so-soft); border-bottom: 1px solid var(--so-line);
+}
+.md-banner a, [data-md-color-scheme="slate"] .md-banner a { color: var(--so-link) !important; }
+
+.md-typeset .md-button {
+  font-family: var(--so-f-head); font-weight: var(--so-btn-weight); border-radius: var(--so-btn-radius);
+  min-height: var(--so-btn-min-h); padding: var(--so-btn-pad);
+  border: 1.5px solid var(--so-accent); color: var(--so-text);
+}
+.md-typeset .md-button--primary { background: var(--so-brand); border-color: var(--so-brand); color: #ffffff; }
+.md-typeset .md-button:hover { background: var(--so-brand); border-color: var(--so-brand); color: #ffffff; }
+
+[data-md-color-scheme] .md-footer,
+[data-md-color-scheme] .md-footer-meta {
+  background: var(--so-panel-2) !important; background-image: none !important;
+  color: var(--so-text); border-top: 1px solid var(--so-line);
+}
+[data-md-color-scheme] .md-footer-meta { border-top: 0; }
+[data-md-color-scheme] .md-footer a,
+[data-md-color-scheme] .md-footer__link,
+[data-md-color-scheme] .md-footer__title,
+[data-md-color-scheme] .md-footer__direction { color: var(--so-text); }
+[data-md-color-scheme] .md-footer__link:hover { background: var(--so-glow); }
+.md-top { background: var(--so-brand); color: #ffffff; }
+
+/* ---------- 5 · Tarjetas y estadísticas: radios del bloque común ---------- */
+.sx-stats > div, .md-typeset a.sx-card {
+  border-radius: var(--so-radius-md); background: var(--so-panel-2); border: 1px solid var(--so-line);
+}
+.md-typeset a.sx-card { border-top: 1px solid var(--so-line); }
+.md-typeset a.sx-card:hover { border-color: var(--so-link); box-shadow: 0 10px 28px -14px var(--so-glow); }
+.md-typeset .admonition, .md-typeset details { border-radius: var(--so-radius-md); }
+.md-typeset table:not([class]) { border-radius: var(--so-radius-sm); }
+
+/* ---------- 6 · Rasgo propio del libro: hero morado a la izquierda, con el mismo radio de familia ---------- */
+.md-typeset .sx-hero {
+  border-radius: var(--so-radius);
+  background: linear-gradient(135deg, var(--so-brand) 0%, #4a0fa8 100%);
+}
+.md-typeset .sx-hero .md-button { border-radius: var(--so-btn-radius); }
+[data-md-color-scheme="default"] .md-typeset .sx-hero { box-shadow: 0 18px 44px -22px var(--so-glow); }
+
+/* ---------- 7 · Selector de tema y hero más equilibrado ---------- */
+.md-header [data-md-component="palette"] .md-header__button,
+.md-header [data-md-component="palette"] .md-header__button svg { color: var(--so-text); fill: currentColor; }
+
+/* El hero deja de caer a negro (contraste.css lo forzaba): se queda en la familia del morado de marca.
+   El texto blanco conserva contraste ≥ 8:1 en todo el degradado. */
+.md-typeset .sx-hero {
+  background-color: #3d0f8c !important;
+  background-image: linear-gradient(125deg, #5b14cc 0%, #4a10a8 55%, #330b78 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--so-accent-2) 35%, transparent);
+}
+.md-typeset .sx-hero h1, .md-typeset .sx-hero__sub, .md-typeset .sx-hero__lead,
+.md-typeset .sx-hero__meta, .md-typeset .sx-hero__eyebrow { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+
+/* ---------- 8 · Tema oscuro: paneles, texto y encabezados con las variables comunes ---------- */
+/* contraste.css fijaba colores morados/negros propios; aquí se llevan a la paleta compartida. */
+[data-md-color-scheme="slate"] .md-sidebar--primary .md-nav--primary,
+[data-md-color-scheme="slate"] .md-nav--primary .md-nav__title { background: transparent; color: var(--so-soft); }
+[data-md-color-scheme="slate"] .md-nav__link { color: var(--so-text); }
+[data-md-color-scheme="slate"] .md-nav--primary .md-nav__item:not(.md-nav__item--section) > .md-nav__link:hover,
+[data-md-color-scheme="slate"] .md-nav--primary .md-nav__link:focus { background: var(--so-glow); color: var(--so-link-h); }
+[data-md-color-scheme="slate"] .md-nav--secondary .md-nav__link { color: var(--so-soft); }
+[data-md-color-scheme="slate"] .md-nav--secondary .md-nav__link--active,
+[data-md-color-scheme="slate"] .md-nav--secondary .md-nav__link:hover { color: var(--so-link-h); text-decoration-color: var(--so-accent); }
+[data-md-color-scheme="slate"] .md-sidebar--secondary .md-nav__title { color: var(--so-h1); }
+@media screen and (min-width: 76.25em) {
+  [data-md-color-scheme="slate"] .md-sidebar--secondary .md-sidebar__scrollwrap,
+  [data-md-color-scheme="slate"] .md-sidebar--primary .md-sidebar__scrollwrap {
+    background: var(--so-panel); border: 1px solid var(--so-line); border-radius: var(--so-radius-md);
+  }
+  [data-md-color-scheme="slate"] .md-sidebar--secondary .md-sidebar__scrollwrap { border-top: 3px solid var(--so-accent); }
+}
+@media (max-width: 76.1875em) {
+  [data-md-color-scheme] .md-nav--primary, [data-md-color-scheme] .md-nav--primary .md-nav { background: var(--so-bg); }
+  [data-md-color-scheme] .md-nav--primary .md-nav__title { background: var(--so-panel-2); color: var(--so-text); }
+}
+[data-md-color-scheme="slate"] .md-typeset { color: var(--so-text); }
+[data-md-color-scheme="slate"] .md-typeset strong { color: var(--so-h1); }
+[data-md-color-scheme="slate"] .md-typeset h1 { color: var(--so-h1); }
+[data-md-color-scheme="slate"] .md-typeset h2 { color: var(--so-h2); }
+[data-md-color-scheme="slate"] .md-typeset h3,
+[data-md-color-scheme="slate"] .md-typeset h4 { color: var(--so-h3); }
+[data-md-color-scheme="slate"] .md-typeset a { color: var(--so-link); }
+[data-md-color-scheme="slate"] .md-typeset a:hover { color: var(--so-link-h); }

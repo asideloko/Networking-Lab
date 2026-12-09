@@ -51,22 +51,8 @@ Queda una red conmutada: cuatro clientes en un switch (bridge en el *namespace* 
 
 ## Topología
 
-```mermaid
-graph TB
-    C1[Cliente 1 10.0.1.2/24]
-    C2[Cliente 2 10.0.1.3/24]
-    C3[Cliente 3 10.0.1.4/24]
-    C4[Cliente 4 10.0.1.5/24]
-    SW["Switch (namespace switch): bridge br0, capa 2"]
-    R["Router (namespace router): veth-rs 10.0.1.1/24, capa 3"]
-    ISP[Proveedor Internet]
-    C1 --- SW
-    C2 --- SW
-    C3 --- SW
-    C4 --- SW
-    SW -- "enlace virtual veth-sr / veth-rs" --- R
-    R --- ISP
-```
+![Diagrama 05. Topología](../../assets/diagramas/dg-05-claro.svg#only-light)
+![Diagrama 05. Topología](../../assets/diagramas/dg-05-oscuro.svg#only-dark)
 
 El **switch** (namespace `switch`) y el **router** (namespace `router`) son ahora dos equipos lógicos distintos. El bridge `br0` pertenece solo al switch; la dirección IP `10.0.1.1` pertenece a la interfaz `veth-rs` del router, que está conectada al bridge mediante un enlace virtual. Así se separa la función de capa 2 (conmutar tramas) de la de capa 3 (*gateway* hacia otras redes).
 

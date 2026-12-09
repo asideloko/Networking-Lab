@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://asideloko.github.io/Networking-Lab/sitemap.xml

@@ -11,38 +11,8 @@ Los laboratorios usan topologías distintas a propósito: cada uno aísla un mec
 
 ## Mapa integral de una infraestructura empresarial
 
-```mermaid
-graph TB
-    subgraph Remoto["Usuarios remotos"]
-        U["Usuario remoto"]
-    end
-    subgraph Nube["Nube e infraestructura híbrida"]
-        VPC["VPC (subredes pública y privada)"]
-    end
-    subgraph WAN["Red WAN / proveedor"]
-        PE["PE / P: núcleo del proveedor"]
-    end
-    subgraph Sede["Sede central"]
-        FW["Firewall perimetral"]
-        DMZ["DMZ: servidores públicos"]
-        CORE["Core"]
-        DIST["Distribución (gateway, políticas)"]
-        ACC["Acceso (VLAN)"]
-        NOC["NOC y colector de logs"]
-    end
-    subgraph Suc["Sucursales"]
-        RS["Router de sucursal"]
-    end
-    U -->|"ZTNA / VPN"| FW
-    FW --- DMZ
-    FW --- CORE
-    CORE --- DIST --- ACC
-    NOC -.-|"supervisa"| CORE
-    FW ---|"WAN"| PE
-    PE --- RS
-    RS ---|"túnel GRE/IPsec"| FW
-    FW ---|"conectividad híbrida"| VPC
-```
+![Diagrama 42. Mapa integral de una infraestructura empresarial](../assets/diagramas/dg-42-claro.svg#only-light)
+![Diagrama 42. Mapa integral de una infraestructura empresarial](../assets/diagramas/dg-42-oscuro.svg#only-dark)
 
 | Zona | Función | Laboratorios |
 |------|---------|--------------|
@@ -85,17 +55,8 @@ Esta tabla permite explicar qué se ha construido, qué se ha representado y qu�
 
 Qué zonas se comunican, quién controla y dónde se aplica la política:
 
-```mermaid
-flowchart LR
-    NET((Internet)) -->|"solo servicios publicados"| FW["Firewall"]
-    FW -->|"80/443/53 al servidor correspondiente"| DMZ["DMZ"]
-    FW -.->|"denegado"| LAN
-    LAN["LAN interna"] -->|"permitido con NAT"| FW
-    LAN -->|"ICMP, SSH, HTTPS limitados"| DMZ
-    DMZ -.->|"denegado"| LAN
-    REM["Usuario remoto"] -->|"acceso por aplicación (ZTNA)"| BR["Broker"]
-    BR --> APP["Aplicación concreta"]
-```
+![Diagrama 43. Mapa de seguridad y flujo del tráfico](../assets/diagramas/dg-43-claro.svg#only-light)
+![Diagrama 43. Mapa de seguridad y flujo del tráfico](../assets/diagramas/dg-43-oscuro.svg#only-dark)
 
 Principios que se repiten: **denegar por defecto**, permitir solo el flujo necesario (**mínimo privilegio**), **no confiar** en la ubicación del origen y **dejar rastro** de lo denegado.
 

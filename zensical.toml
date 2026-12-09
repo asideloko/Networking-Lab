@@ -4,27 +4,28 @@
 # =============================================================================
 
 [project]
-site_name        = "NETWORKING LAB"
-site_description = "Laboratorios de explicación y simulación de redes, complementarios del libro NETWORKING · Guillermo Castillo · SecOpsMX"
+site_name = "NETWORKING Lab"
+site_url = "https://asideloko.github.io/Networking-Lab/"
+site_description = "Laboratorios de explicación y simulación de redes, complementarios del libro NETWORKING · Guillermo Castillo · SecOpsMX" 
 site_author      = "Guillermo Castillo · SecOpsMX"
 docs_dir = "docs"
 site_dir = "site"
 use_directory_urls = false
 
 extra_css = [
-  "stylesheets/extra.css",
-  "stylesheets/tipografia-local.css",
-  "stylesheets/experience.css",
-  "stylesheets/motion.css",
-  "stylesheets/contraste.css",
+  "stylesheets/secopsmx-tokens.css",
+  "stylesheets/nl.css",
+  "stylesheets/nl-flow.css",
+  "stylesheets/nl-tablas.css",
+  "stylesheets/secopsmx-familia.css",
 ]
 
 extra_javascript = [
-  "javascripts/mermaid.min.js",
   "javascripts/custom.js",
-  "javascripts/experience.js",
   "javascripts/copyright.js",
-  "javascripts/motion.js",
+  "javascripts/nl.js",
+  "javascripts/nl-tablas.js",
+  "javascripts/nl-flow.js",
 ]
 
 dev_addr = "localhost:8000"
@@ -109,22 +110,23 @@ features = [
   "toc.follow",
 ]
 
-# Selector de tema de tres posiciones: automático (según el sistema) · claro · oscuro
+# Selector de tema de tres posiciones, alineado con NETWORKING Fundamentos:
+# automático (sistema) · claro · oscuro.
 
 [[project.theme.palette]]
-media  = "(prefers-color-scheme)"
+media = "(prefers-color-scheme)"
 toggle.icon = "material/brightness-auto"
 toggle.name = "Tema automático (sistema)"
 
 [[project.theme.palette]]
 scheme = "default"
-media  = "(prefers-color-scheme: light)"
+media = "(prefers-color-scheme: light)"
 toggle.icon = "material/brightness-7"
 toggle.name = "Tema claro"
 
 [[project.theme.palette]]
 scheme = "slate"
-media  = "(prefers-color-scheme: dark)"
+media = "(prefers-color-scheme: dark)"
 toggle.icon = "material/brightness-4"
 toggle.name = "Tema oscuro"
 
@@ -144,7 +146,7 @@ toc        = { permalink = true, toc_depth = 3 }
 pymdownx.highlight = { anchor_linenums = true, line_spans = "__span", pygments_lang_class = true }
 pymdownx.inlinehilite = {}
 pymdownx.snippets     = {}
-pymdownx.superfences  = { custom_fences = [{ name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_div_format" }] }
+pymdownx.superfences  = {}
 pymdownx.tabbed = { alternate_style = true }
 pymdownx.details = {}
 pymdownx.caret = {}

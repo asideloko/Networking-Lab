@@ -35,6 +35,11 @@
         </div>
       </div>
     </div>
+    {#- Selector cruzado de la familia SecOpsMX. Debe conservar el mismo marcado y posición en ambos sitios. -#}
+    <nav class="so-switch" aria-label="Sitios de NETWORKING">
+      <a href="https://asideloko.github.io/Fundamentos-de-Redes/">Libro</a>
+      <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" aria-current="page">Laboratorios</a>
+    </nav>
     {% if config.theme.palette %}
       {% if not config.theme.palette is mapping %}
         {% include "partials/palette.html" %}

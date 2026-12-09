@@ -1,0 +1,68 @@
+/* ==========================================================================
+   SECOPSMX · BLOQUE COMÚN DE VARIABLES DE DISEÑO  (v1)
+   --------------------------------------------------------------------------
+   Este archivo es IDÉNTICO en NETWORKING (libro) y NETWORKING Lab.
+   Para cambiar el diseño compartido: editar aquí y copiar el archivo tal cual
+   al otro repositorio. No agregar reglas específicas de un sitio.
+   Contiene: marca, tipografía, radios, botones y paletas clara/oscura.
+   ========================================================================== */
+
+:root {
+  --so-brand: #5b14cc;
+  --so-f-body: "Bai Jamjuree", system-ui, sans-serif;
+  --so-f-head: "Chakra Petch", system-ui, sans-serif;
+  --so-f-code: "TeX Gyre Cursor", ui-monospace, monospace;
+
+  --so-radius: 16px;        /* paneles y tarjetas grandes */
+  --so-radius-md: 14px;     /* tarjetas pequeñas, avisos */
+  --so-radius-sm: 12px;     /* botones, buscador, tablas */
+
+  --so-btn-radius: var(--so-radius-sm);
+  --so-btn-min-h: 44px;
+  --so-btn-pad: .65em 1.3em;
+  --so-btn-weight: 600;
+}
+
+/* ---------- Tema oscuro: base casi negra y neutra; el morado solo como acento ---------- */
+[data-md-color-scheme="slate"] {
+  --so-bg: #09090e;
+  --so-panel: #101016;
+  --so-panel-2: #171720;
+  --so-line: #2a2a38;
+  --so-text: #ececf2;
+  --so-soft: #b8b8c9;
+  --so-mute: #9a9ab0;
+  --so-h1: #ffffff;
+  --so-h2: #f4f2ff;
+  --so-h3: #d7cdfa;
+  --so-link: #b5a1ff;
+  --so-link-h: #d9ceff;
+  --so-accent: #8b5cff;
+  --so-accent-2: #b388ff;
+  --so-chip: #20202c;
+  --so-code-bg: #1a1a24;
+  --so-code-fg: #e6dffc;
+  --so-glow: rgba(139, 92, 255, .14);
+}
+
+/* ---------- Tema claro ---------- */
+[data-md-color-scheme="default"] {
+  --so-bg: #f6f5fa;
+  --so-panel: #ffffff;
+  --so-panel-2: #efedf7;
+  --so-line: #d4d0e4;
+  --so-text: #16131f;
+  --so-soft: #4a4660;
+  --so-mute: #655f7f;
+  --so-h1: #1a0b3d;
+  --so-h2: #2e1073;
+  --so-h3: #4c1d95;
+  --so-link: #5b14cc;
+  --so-link-h: #3b0d8f;
+  --so-accent: #6d28d9;
+  --so-accent-2: #8b5cff;
+  --so-chip: #e8e4f6;
+  --so-code-bg: #efedf7;
+  --so-code-fg: #4a1396;
+  --so-glow: rgba(91, 20, 204, .12);
+}

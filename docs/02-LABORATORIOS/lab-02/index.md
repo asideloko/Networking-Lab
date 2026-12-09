@@ -66,18 +66,8 @@ En paralelo se desarrolla el fundamento de transmisión y capa física, con una 
 
 ## Topología
 
-```mermaid
-graph TB
-    C1[Cliente 1 10.0.1.2/24]
-    C2[Cliente 2 10.0.1.3/24]
-    R["Router (bridge br0) 10.0.1.1/24"]
-    H["Host (representa la red externa)"]
-    ISP[Proveedor Internet]
-    C1 --- R
-    C2 --- R
-    R -- "enlace veth virtual" --- H
-    H -- "interfaz física real del host" --- ISP
-```
+![Diagrama 04. Topología](../../assets/diagramas/dg-04-claro.svg#only-light)
+![Diagrama 04. Topología](../../assets/diagramas/dg-04-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 

@@ -49,22 +49,8 @@ Queda un router con LAN (`Host1` y `Host2`), DMZ y salida al host, y una guía d
 
 ## Topología
 
-```mermaid
-graph TB
-    R[Router Linux]
-    WAN["«Internet» = el host, 203.0.113.2"]
-    LAN1[Red Interna 10.0.0.0/24]
-    LAN2[Red DMZ 10.0.1.0/24]
-    H1[Host1 10.0.0.10]
-    H2[Host2 10.0.0.20]
-    S1[Servidor DMZ 10.0.1.10]
-    R --- WAN
-    R --- LAN1
-    R --- LAN2
-    H1 --- LAN1
-    H2 --- LAN1
-    S1 --- LAN2
-```
+![Diagrama 37. Topología](../../assets/diagramas/dg-37-claro.svg#only-light)
+![Diagrama 37. Topología](../../assets/diagramas/dg-37-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -421,13 +407,8 @@ Eliminar un *namespace* borra sus interfaces y reglas `nft`/`iptables`; los camb
 
 La cadena de `nftables` depende de **qué le pasa al paquete en este equipo**:
 
-```mermaid
-flowchart LR
-    E[/"Llega por una interfaz"/] --> R{"¿Para este equipo?"}
-    R -- Sí --> I["input"] --> L["Proceso local (servicio)"]
-    R -- No --> F["forward"] --> S[/"Sale por otra interfaz"/]
-    L --> O["output (tráfico generado aquí)"] --> S
-```
+![Diagrama 38. Recorrido de un paquete: input, forward y output](../../assets/diagramas/dg-38-claro.svg#only-light)
+![Diagrama 38. Recorrido de un paquete: input, forward y output](../../assets/diagramas/dg-38-oscuro.svg#only-dark)
 
 Si una regla `drop` en `input` no detiene el tráfico que **atraviesa** el router, no es un fallo: ese tráfico va por `forward`.
 

@@ -108,35 +108,8 @@ La topología extiende la del laboratorio 08 agregando túneles VPN.
 !!! note "Son demostraciones alternativas, no una única arquitectura"
     GRE, IPsec, OpenVPN y WireGuard se presentan como **ejemplos didácticos separados**; no se pretende que una empresa real los combine todos a la vez. En la práctica de este laboratorio **coexisten** en los mismos namespaces para ahorrar trabajo, con estas relaciones: GRE (R1–R2 y R2–R3) transporta el tráfico entre oficinas **sin cifrar**; IPsec (manual) protege **solo** el tráfico `10.0.0.0/24` ↔ `10.0.1.0/24`; OpenVPN y WireGuard son **dos alternativas** para el mismo cliente remoto (prueba una a la vez: las dos instalan la ruta `10.0.0.0/22` en el cliente y chocarían).
 
-```mermaid
-graph TB
-    subgraph Sede_Central
-        R1[Router 1 Sede 10.0.0.1]
-        LAN1[Red Interna 10.0.0.0/24]
-    end
-    subgraph DMZ
-        VPN_GW[VPN Gateway 10.0.99.20]
-    end
-    subgraph Sucursal_A
-        R2[Router 2 Sucursal A 10.0.1.1]
-        LAN2[Red Sucursal 10.0.1.0/24]
-    end
-    subgraph Sucursal_B
-        R3[Router 3 Sucursal B 10.0.2.1]
-        LAN3[Red Sucursal 10.0.2.0/24]
-    end
-    subgraph Empleados_Remotos
-        CLIENTE[Cliente VPN]
-    end
-    R1 ---|"GRE (sin cifrado)"| R2
-    R2 ---|"GRE (sin cifrado)"| R3
-    R1 ---|"IPsec ESP (alternativa de protección R1-R2)"| R2
-    VPN_GW ---|"OpenVPN (alternativa A)"| CLIENTE
-    VPN_GW ---|"WireGuard (alternativa B)"| CLIENTE
-    LAN1 --- R1
-    LAN2 --- R2
-    LAN3 --- R3
-```
+![Diagrama 20. Topología](../../assets/diagramas/dg-20-claro.svg#only-light)
+![Diagrama 20. Topología](../../assets/diagramas/dg-20-oscuro.svg#only-dark)
 
 **Direccionamiento:**
 
@@ -600,29 +573,15 @@ Configurar un dispositivo WireGuard **no significa que haya conectividad complet
 
 ### Qué añade cada tecnología a un paquete
 
-```mermaid
-graph TB
-    subgraph GRE
-        G1["IP exterior"] --> G2["GRE"] --> G3["IP interior + datos (en claro)"]
-    end
-    subgraph IPsec_ESP_modo_tunel
-        E1["IP exterior"] --> E2["ESP"] --> E3["IP interior + datos (CIFRADOS) + ICV"]
-    end
-```
+![Diagrama 21. Qué añade cada tecnología a un paquete](../../assets/diagramas/dg-21-claro.svg#only-light)
+![Diagrama 21. Qué añade cada tecnología a un paquete](../../assets/diagramas/dg-21-oscuro.svg#only-dark)
 
 GRE solo **encapsula**: cualquiera en el camino ve el paquete interior. ESP **cifra y autentica** el interior; por eso un paquete protegido muestra ESP en `tcpdump` y no se puede leer su contenido.
 
 ### Establecimiento de un túnel
 
-```mermaid
-sequenceDiagram
-    participant A as "Extremo A - Sede"
-    participant B as "Extremo B - Sucursal"
-    A->>B: Acuerdo de parametros y claves mediante IKE o claves manuales
-    A->>B: Paquete de la red 10.0.0.0/24 enviado al extremo remoto
-    B-->>A: Trafico de retorno por el tunel
-    Note over A,B: Ambos extremos necesitan rutas o politicas que dirijan el trafico al tunel
-```
+![Diagrama 22. Establecimiento de un túnel](../../assets/diagramas/dg-22-claro.svg#only-light)
+![Diagrama 22. Establecimiento de un túnel](../../assets/diagramas/dg-22-oscuro.svg#only-dark)
 
 ### Cifrado, autenticación e integridad
 
@@ -645,11 +604,8 @@ sequenceDiagram
 -   **NAT-T**: ESP no tiene puertos, así que un NAT intermedio puede romperlo. IPsec lo resuelve encapsulando ESP en **UDP 4500** cuando detecta NAT en el camino.
 -   **AllowedIPs (WireGuard)**: cada par declara qué redes se enrutan **hacia** él y de qué orígenes acepta tráfico. Funciona a la vez como tabla de rutas y como filtro:
 
-```mermaid
-graph LR
-    C["Cliente 10.9.0.2"] -- "AllowedIPs = 10.0.0.0/22" --> G["VPN Gateway"]
-    G -- "AllowedIPs = 10.9.0.2/32" --> C
-```
+![Diagrama 23. NAT-T y AllowedIPs](../../assets/diagramas/dg-23-claro.svg#only-light)
+![Diagrama 23. NAT-T y AllowedIPs](../../assets/diagramas/dg-23-oscuro.svg#only-dark)
 
 ### Paso 14: Comparar tecnologías VPN
 
