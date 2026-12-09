@@ -1,0 +1,21 @@
+/* ==========================================================================
+   NETWORKING LAB · Ajuste local de identidad visual
+   --------------------------------------------------------------------------
+   La hoja secopsmx-familia.css comparte componentes institucionales con
+   NETWORKING Fundamentos. Este ajuste conserva la portada propia de Lab:
+   panel oscuro/translúcido, constelación de fondo y animación global.
+   No se aplica el hero editorial morado del libro.
+   ========================================================================== */
+
+.md-typeset .sx-hero {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+}
+
+/* El panel envolvente de contenido conserva el marco, el radio y la
+   superficie oscura definidos por nl.css. No se ocultan ni sustituyen
+   las partículas del fondo (#nl-flow) ni las animaciones del laboratorio. */
