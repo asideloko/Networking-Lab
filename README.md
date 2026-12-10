@@ -11,7 +11,7 @@
 
 ## Acerca del proyecto
 
-**NETWORKING Lab** es el complemento práctico del libro *NETWORKING —
+**NETWORKING LAB** es el complemento práctico del libro *NETWORKING —
 Fundamentos, Arquitecturas y Despliegue Práctico*, de **Guillermo
 Castillo (SecOpsMX)**.
 
