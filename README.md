@@ -1,20 +1,17 @@
 # NETWORKING LAB
 
-### Laboratorios prácticos de redes · SecOpsMX
+### Laboratorios teórico-práctico de **NETWORKING** · **SecOpsMX**
 
-**Del fundamento teórico a la comprensión técnica mediante escenarios de
-red, topologías y demostraciones prácticas.**
 
-[**Abrir el sitio de
-documentación**](https://asideloko.github.io/Networking-Lab/) ·
-[**Consultar el
-repositorio**](https://github.com/asideloko/Networking-Lab) · [**Libro
-de referencia**](https://leanpub.com/networking-fundamentos)
+[**Abrir el sitio de documentación**](https://asideloko.github.io/Networking-Lab/) ·
+[**Consultar el repositorio**](https://github.com/asideloko/Networking-Lab) ·
+[**Libro de referencia**](https://leanpub.com/networking-fundamentos)
 
 ---
+
 ## Acerca del proyecto
 
-**NETWORKING Lab** es el complemento práctico del libro *NETWORKING ---
+**NETWORKING Lab** es el complemento práctico del libro *NETWORKING —
 Fundamentos, Arquitecturas y Despliegue Práctico*, de **Guillermo
 Castillo (SecOpsMX)**.
 
@@ -32,41 +29,12 @@ de material de referencia técnica y anexos de consulta.
 > sus componentes y qué ocurre durante los distintos procesos de
 > comunicación; no limitar el aprendizaje a la reproducción de comandos.
 
+
 ## Contenido del proyecto
 
 Los laboratorios están organizados en tres bloques temáticos que
 permiten avanzar desde los fundamentos de infraestructura hasta los
 escenarios integrales de operación.
-
-### Bloque I · Fundamentos e infraestructura
-
-| N.º | Laboratorio |
-|---:|---|
-| 01 | Fundamentos de Redes y Encapsulación |
-| 02 | Transmisión de Datos y Capa Física |
-| 03 | Componentes de Red y Conmutación |
-| 04 | Direccionamiento IP y Subredes |
-| 05 | Conmutación y Segmentación de Red |
-
-### Bloque II · Conectividad y servicios
-
-| N.º | Laboratorio |
-|---:|---|
-| 06 | Enrutamiento y Conectividad entre Redes |
-| 07 | Protocolos y Servicios de Red |
-| 08 | Seguridad en Redes |
-| 09 | VPN y Tunelización |
-| 10 | Infraestructura WAN y Core |
-
-### Bloque III · Arquitecturas y operación
-
-| N.º | Laboratorio |
-|---:|---|
-| 11 | Arquitectura de Red Empresarial |
-| 12 | Arquitecturas Modernas de Red |
-| 13 | Monitoreo y Diagnóstico de Redes |
-| 14 | Herramientas Linux Avanzadas |
-| 15 | Implementación Práctica Integral |
 
 ## Enfoque de aprendizaje
 
@@ -85,23 +53,6 @@ contenido puede incluir:
 
 La secuencia busca favorecer la comprensión del funcionamiento de una
 red y el razonamiento técnico necesario para analizar su comportamiento.
-
-## Tecnologías y áreas de estudio
-
-El material aborda, entre otras, las siguientes áreas:
-
--   Modelos de comunicación y encapsulación.
--   Ethernet y transmisión de datos.
--   Direccionamiento IPv4 e IPv6.
--   Conmutación (*switching*) y segmentación mediante VLAN.
--   Enrutamiento (*routing*) y conectividad entre redes.
--   Protocolos y servicios de infraestructura.
--   Seguridad de redes y filtrado de tráfico.
--   VPN y tecnologías de tunelización.
--   Infraestructura WAN y arquitecturas empresariales.
--   Monitoreo, observabilidad y diagnóstico.
--   Administración de redes mediante herramientas Linux.
--   Alta disponibilidad e integración de servicios.
 
 ## Entorno de simulación y alcance
 
@@ -128,6 +79,7 @@ Cuando una práctica simplifique una tecnología o tenga alguna limitación
 relevante, debe atenderse la explicación correspondiente dentro de su
 documentación.
 
+
 ## Requisitos de ejecución
 
 Para realizar las prácticas se recomienda un entorno Linux con acceso a
@@ -145,6 +97,23 @@ Algunas prácticas pueden requerir módulos o componentes adicionales, por
 ejemplo `8021q`, `ip_gre`, `xfrm_user`, `tun` o soporte para WireGuard.
 La disponibilidad debe verificarse en el sistema donde se ejecutará cada
 ejercicio.
+
+## Tecnologías y áreas de estudio
+
+El material aborda, entre otras, las siguientes áreas:
+
+-   Modelos de comunicación y encapsulación.
+-   Ethernet y transmisión de datos.
+-   Direccionamiento IPv4 e IPv6.
+-   Conmutación (*switching*) y segmentación mediante VLAN.
+-   Enrutamiento (*routing*) y conectividad entre redes.
+-   Protocolos y servicios de infraestructura.
+-   Seguridad de redes y filtrado de tráfico.
+-   VPN y tecnologías de tunelización.
+-   Infraestructura WAN y arquitecturas empresariales.
+-   Monitoreo, observabilidad y diagnóstico.
+-   Administración de redes mediante herramientas Linux.
+-   Alta disponibilidad e integración de servicios.
 
 ### Comprobar el entorno
 
@@ -178,6 +147,37 @@ laboratorio.
 > máquina virtual. WSL2 puede ser útil para ejercicios básicos, pero la
 > disponibilidad de módulos y funciones de red depende de su kernel.
 
+
+### Bloque I · Fundamentos e infraestructura
+
+| N.º | Laboratorio |
+|---:|---|
+| 01 | Fundamentos de Redes y Encapsulación |
+| 02 | Transmisión de Datos y Capa Física |
+| 03 | Componentes de Red y Conmutación |
+| 04 | Direccionamiento IP y Subredes |
+| 05 | Conmutación y Segmentación de Red |
+
+### Bloque II · Conectividad y servicios
+
+| N.º | Laboratorio |
+|---:|---|
+| 06 | Enrutamiento y Conectividad entre Redes |
+| 07 | Protocolos y Servicios de Red |
+| 08 | Seguridad en Redes |
+| 09 | VPN y Tunelización |
+| 10 | Infraestructura WAN y Core |
+
+### Bloque III · Arquitecturas y operación
+
+| N.º | Laboratorio |
+|---:|---|
+| 11 | Arquitectura de Red Empresarial |
+| 12 | Arquitecturas Modernas de Red |
+| 13 | Monitoreo y Diagnóstico de Redes |
+| 14 | Herramientas Linux Avanzadas |
+| 15 | Implementación Práctica Integral |
+
 > [!CAUTION]
 >
 > Realiza las prácticas en una máquina virtual, laboratorio
@@ -196,8 +196,9 @@ archivos Markdown y se organiza mediante una configuración centralizada.
 
 ## Desarrollo local
 
-Puedes obtener el proyecto y ejecutar el sitio en un entorno compatible
-con Python.
+Puedes obtener el proyecto y ejecutar el sitio en un entorno con
+Python. El flujo de publicación usa Python 3.14; se recomienda la misma
+versión para obtener resultados equivalentes.
 
 ### 1. Clonar el repositorio
 
@@ -209,11 +210,14 @@ cd Networking-Lab
 ### 2. Instalar las dependencias
 
 ```bash
-python -m pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --require-hashes -r requirements.txt
 ```
 
-Se recomienda utilizar un entorno virtual de Python para mantener
-aisladas las dependencias del proyecto.
+`requirements.txt` fija la versión y el hash de cada dependencia, por lo
+que `pip` rechaza cualquier paquete que no coincida. Se recomienda usar un
+entorno virtual para mantener aisladas las dependencias del proyecto.
 
 ### 3. Iniciar el servidor de desarrollo
 
@@ -240,85 +244,50 @@ Los archivos generados se guardan en el directorio `site/`. Este
 directorio corresponde al resultado de compilación y no al contenido
 fuente de la documentación.
 
-## Estructura del repositorio
-
-La organización principal del proyecto es la siguiente:
-
-```text
-Networking-Lab/
-├── .github/
-│   └── workflows/
-│       └── docs.yml
-├── docs/
-│   ├── 02-LABORATORIOS/
-│   │   ├── lab-01/ ... lab-15/
-│   ├── 04-REFERENCIA/
-│   ├── 05-ANEXOS/
-│   ├── assets/
-│   │   └── diagramas/
-│   ├── fonts/
-│   │   ├── Bai-Jamjure/
-│   │   ├── Bai-Jamjuree/
-│   │   ├── Chakra-Petch/
-│   │   └── TexGyre-Cursor/
-│   ├── javascripts/
-│   ├── stylesheets/
-│   ├── index.md
-│   ├── robots.txt
-│   └── googlef0ffac3bc1fc8518.html
-├── overrides/
-│   ├── main.html
-│   └── partials/
-│       └── header.html
-├── scripts/
-│   ├── auditar_enlaces.py
-│   └── validar.py
-├── README.md
-├── requirements.txt
-└── zensical.toml
-```
 
 ### Directorios y archivos principales
 
 | Ruta | Función |
 |---|---|
-| `.github/workflows/docs.yml` | Automatización de validación, compilación y despliegue. |
+| `.github/workflows/docs.yml` | Validación, compilación y despliegue del sitio en GitHub Pages. |
+| `.github/workflows/codeql.yml` | Análisis de seguridad (CodeQL) de los workflows, el JavaScript y los scripts de Python. |
+| `.github/dependabot.yml` | Actualizaciones periódicas de dependencias de Python y de acciones de GitHub. |
 | `docs/` | Contenido fuente y recursos de la documentación del sitio. |
 | `docs/02-LABORATORIOS/` | Los 15 laboratorios prácticos, organizados individualmente. |
 | `docs/04-REFERENCIA/` | Material de consulta técnica. |
 | `docs/05-ANEXOS/` | Guías y documentación complementaria. |
-| `docs/assets/` | Recursos gráficos y diagramas utilizados por la documentación. |
+| `docs/assets/` | Recursos gráficos, diagramas e insignia de licencia utilizados por la documentación. |
+| `docs/assets/terminal-salidas.json` | Salidas de comandos verificadas que muestra la terminal simulada de cada laboratorio. |
 | `docs/fonts/` | Archivos tipográficos locales utilizados por el diseño del sitio. |
 | `docs/javascripts/` | Código JavaScript complementario del sitio. |
 | `docs/stylesheets/` | Hojas de estilo y reglas de presentación. |
 | `overrides/` | Plantillas y personalizaciones de la presentación. |
 | `scripts/auditar_enlaces.py` | Herramienta auxiliar para auditar enlaces. |
-| `scripts/validar.py` | Script de validación del contenido del proyecto. |
-| `requirements.txt` | Dependencias de Python. |
+| `scripts/validar.py` | Script de validación del contenido y de la integridad del proyecto. |
+| `lychee.toml` | Configuración de la auditoría de enlaces del flujo de publicación. |
+| `requirements.in` | Dependencia directa del proyecto (Zensical, versión fija). |
+| `requirements.txt` | Dependencias de Python con versiones y hashes fijos, generadas desde `requirements.in`. |
 | `zensical.toml` | Configuración principal de Zensical. |
+| `SECURITY.md` | Política de seguridad y forma de reportar vulnerabilidades. |
+| `Muestra-Libro.pdf` | Muestra del libro de referencia. |
 
-## Validación del proyecto
+## Seguridad
 
-El repositorio incluye un script para realizar comprobaciones sobre el
-contenido:
+El sitio es estático: no tiene servidor propio, formularios, cuentas ni
+analítica, y no solicita fuentes, scripts ni imágenes a dominios de
+terceros. El flujo de publicación aplica estas medidas:
 
-```bash
-python scripts/validar.py
-```
+-   Permisos mínimos del `GITHUB_TOKEN`; solo el trabajo de despliegue
+    recibe `pages: write` e `id-token: write`.
+-   Acciones de GitHub fijadas a un commit completo.
+-   Dependencias de Python instaladas con versiones y hashes fijos.
+-   Análisis con CodeQL y actualizaciones automáticas con Dependabot.
 
-Para comprobar también que el sitio puede generarse:
-
-```bash
-zensical build
-```
-
-Una compilación correcta debe finalizar sin errores. La validación del
-contenido y la compilación cumplen funciones complementarias: una no
-sustituye a la otra.
+Para reportar una vulnerabilidad, consulta [`SECURITY.md`](SECURITY.md).
 
 ## Libro de referencia
 
-**NETWORKING --- Fundamentos, Arquitecturas y Despliegue Práctico**
+**NETWORKING — Fundamentos, Arquitecturas y Despliegue Práctico**
 
 | Dato | Información |
 |---|---|
@@ -342,9 +311,9 @@ Consulta el archivo [`LICENSE`](LICENSE) para conocer las condiciones
 de uso y distribución del material.
 
 [Consultar licencia oficial](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es).
+
 ## Autoría
 
 **Desarrollado por Guillermo Castillo · SecOpsMX**
 
-*NETWORKING Lab --- Comprender las redes desde sus fundamentos hasta su
-implementación técnica.*
+*NETWORKING LAB- Teórico-Práctico.*
