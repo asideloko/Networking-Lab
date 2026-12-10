@@ -48,6 +48,22 @@ jobs:
         run: test -s site/index.html
         timeout-minutes: 1
 
+      - name: Auditar enlaces y recursos externos con Lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --config lychee.toml
+            --verbose
+            --no-progress
+            --max-concurrency 4
+            'docs/**/*.md'
+            'site/**/*.html'
+            'site/**/*.css'
+          fail: false
+          jobSummary: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Publicar artefacto de Pages
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

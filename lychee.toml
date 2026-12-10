@@ -1,0 +1,9 @@
+max_redirects = 10
+max_retries = 3
+max_concurrency = 4
+timeout = 20
+retry_wait_time = 2
+
+insecure = false
+require_https = true
+scheme = ["http", "https"]
