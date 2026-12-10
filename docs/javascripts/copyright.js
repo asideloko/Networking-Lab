@@ -1,3 +1,8 @@
+// Ruta de la insignia relativa a este script, válida desde cualquier página del sitio.
+const CC_BADGE = document.currentScript
+  ? new URL("../assets/cc-by-nc-nd.png", document.currentScript.src).href
+  : "";
+
 document.addEventListener("DOMContentLoaded", function () {
   const footer = document.querySelector(".md-footer-meta__inner");
 
@@ -11,7 +16,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <br>© 2026 Guillermo Castillo · SecOpsMX
     <br>
     <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es">
-      <img src="https://licensebuttons.net/l/by-nc-nd/4.0/88x31.png"
+      <img src="${CC_BADGE}" width="88" height="31"
            alt="Creative Commons CC BY-NC-ND 4.0">
     </a>
     <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es">

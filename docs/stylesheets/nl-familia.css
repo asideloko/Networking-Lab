@@ -19,3 +19,23 @@
 /* El panel envolvente de contenido conserva el marco, el radio y la
    superficie oscura definidos por nl.css. No se ocultan ni sustituyen
    las partículas del fondo (#nl-flow) ni las animaciones del laboratorio. */
+
+/* Derechos de autor (pie de página). Antes vivía en extra.css, hoja que no se cargaba. */
+.copyright-footer {
+  margin-top: 2rem;
+  padding: 1.2rem;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  text-align: center;
+  font-size: .75rem;
+  opacity: .9;
+}
+.copyright-footer img {
+  width: 88px;
+  height: 31px;
+  margin: .6rem auto;
+  display: block;
+}
+.copyright-footer a {
+  color: var(--md-primary-fg-color);
+  font-weight: 600;
+}

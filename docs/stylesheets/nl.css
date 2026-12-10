@@ -1,16 +1,18 @@
 /* NETWORKING LAB · Sistema de diseño v2
    Base de marca: #5b14cc. Tipografía: Chakra Petch (encabezados), Bai Jamjuree (texto), TeX Gyre Cursor (código). */
 
-@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjure/BaiJamjuree-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjure/BaiJamjuree-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjure/BaiJamjuree-Medium.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjure/BaiJamjuree-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjure/BaiJamjuree-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjuree/BaiJamjuree-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjuree/BaiJamjuree-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjuree/BaiJamjuree-Medium.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjuree/BaiJamjuree-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("../fonts/Bai-Jamjuree/BaiJamjuree-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Chakra Petch"; src: url("../fonts/Chakra-Petch/ChakraPetch-Medium.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "Chakra Petch"; src: url("../fonts/Chakra-Petch/ChakraPetch-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
 @font-face { font-family: "Chakra Petch"; src: url("../fonts/Chakra-Petch/ChakraPetch-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "TeX Gyre Cursor"; src: url("../fonts/TexGyre-Cursor/texgyrecursor-regular.otf") format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "TeX Gyre Cursor"; src: url("../fonts/TexGyre-Cursor/texgyrecursor-bold.otf") format("opentype"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "TeX Gyre Cursor"; src: url("../fonts/TexGyre-Cursor/texgyrecursor-italic.otf") format("opentype"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "TeX Gyre Cursor"; src: url("../fonts/TexGyre-Cursor/texgyrecursor-bolditalic.otf") format("opentype"); font-weight: 700; font-style: italic; font-display: swap; }
 
 :root {
   --nl-brand: var(--so-brand);
@@ -250,7 +252,6 @@ body::before {
 /* =====================================================
    PORTADA (hero, tarjetas, cifras) y botones
    ===================================================== */
-.sx-hero .sx-network-scene, .sx-hero .sx-fx { display: none; }
 .sx-hero { text-align: center; padding: 1.6rem .4rem 1.2rem; }
 .sx-hero__eyebrow { font: 600 .72rem var(--nl-f-head); letter-spacing: .24em; color: var(--nl-soft); margin: 0 0 .8rem; }
 .sx-hero__logo { width: 84px; height: auto; margin: 0 auto .4rem; filter: drop-shadow(0 6px 18px var(--nl-glow)); }

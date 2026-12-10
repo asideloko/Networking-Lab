@@ -271,7 +271,6 @@ Networking-Lab/
 │   └── partials/
 │       └── header.html
 ├── scripts/
-│   ├── aplicar_tipografias.py
 │   ├── auditar_enlaces.py
 │   └── validar.py
 ├── README.md
@@ -293,7 +292,6 @@ Networking-Lab/
 | `docs/javascripts/` | Código JavaScript complementario del sitio. |
 | `docs/stylesheets/` | Hojas de estilo y reglas de presentación. |
 | `overrides/` | Plantillas y personalizaciones de la presentación. |
-| `scripts/aplicar_tipografias.py` | Herramienta auxiliar para aplicar configuraciones tipográficas. |
 | `scripts/auditar_enlaces.py` | Herramienta auxiliar para auditar enlaces. |
 | `scripts/validar.py` | Script de validación del contenido del proyecto. |
 | `requirements.txt` | Dependencias de Python. |

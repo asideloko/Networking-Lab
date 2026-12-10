@@ -6,6 +6,7 @@
 - Todo laboratorio que activa ip_forward en el host tiene una sección de reversión.
 - Controles estáticos de propiedad de recursos y cambios globales conocidos.
 - Rechazo de patrones de limpieza/seguridad peligrosos detectados en la auditoría.
+- Hojas y scripts declarados y cargados, sin recursos de terceros, y workflows con acciones fijadas por SHA.
 """
 import re, sys, pathlib, subprocess, tomllib
 
@@ -224,6 +225,34 @@ for md in sorted((docs / "02-LABORATORIOS").glob("lab-*/index.md")):
         real = (len(titulos), len(re.findall(r"^!\[Diagrama \d+\..*#only-light\)$", txt, re.M)), len(re.findall(r"^\|[ :\-|]+\|\s*$", prosa, re.M)))
         if tuple(map(int, meta.groups())) != real:
             errores.append(f"{md.relative_to(docs)}: contadores de la cabecera {tuple(map(int, meta.groups()))} no coinciden con el contenido {real}")
+
+# --- Integridad de recursos del sitio y de la publicación ---------------------------------------------------------
+# Evita tres problemas ya vistos: archivos del tema que existen pero no se cargan, recursos que se piden a terceros
+# y un flujo de publicación que deja de fijar sus acciones.
+raiz = docs.parent
+cfg = tomllib.loads((raiz / "zensical.toml").read_text(encoding="utf-8"))["project"]
+cargados = {"stylesheets": cfg.get("extra_css", []), "javascripts": cfg.get("extra_javascript", [])}
+for carpeta, lista in cargados.items():
+    for ref in lista:
+        if not (docs / ref).is_file():
+            errores.append(f"zensical.toml: {ref} está declarado pero no existe")
+    ext = ".css" if carpeta == "stylesheets" else ".js"
+    for f in sorted((docs / carpeta).glob("*" + ext)):
+        if f"{carpeta}/{f.name}" not in lista:
+            errores.append(f"docs/{carpeta}/{f.name}: existe pero no se carga (declararlo en zensical.toml o eliminarlo)")
+
+for f in sorted(list((docs / "stylesheets").glob("*.css")) + list((docs / "javascripts").glob("*.js")) + [docs / "index.md"]):
+    cuerpo = f.read_text(encoding="utf-8")
+    if re.search(r"""(?:src\s*=\s*|url\(\s*)['"]?https?://""", cuerpo):
+        errores.append(f"{f.relative_to(docs)}: pide un recurso a un dominio externo; los recursos del sitio deben ser locales")
+
+for wf in sorted((raiz / ".github" / "workflows").glob("*.yml")):
+    flujo = wf.read_text(encoding="utf-8")
+    for uso in re.findall(r"^\s*(?:-\s*)?uses:\s*(\S+)", flujo, re.M):
+        if not uso.startswith("./") and not re.search(r"@[0-9a-f]{40}$", uso):
+            errores.append(f"{wf.name}: {uso} no está fijado a un commit completo")
+    if "actions/checkout@" in flujo and "persist-credentials: false" not in flujo:
+        errores.append(f"{wf.name}: actions/checkout debe usar persist-credentials: false")
 
 avisos = []
 for css in sorted(docs.rglob("*.css")):
