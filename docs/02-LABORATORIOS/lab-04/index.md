@@ -523,7 +523,7 @@ ip netns exec ventas1 ping -c 1 10.0.0.17
 3.  El router recibe el paquete, se consulta su tabla de enrutamiento (10.0.0.17 pertenece a la red conectada `10.0.0.16/29`) y lo reenvía **por la misma interfaz** con una nueva trama (MAC origen: la del router; MAC destino: la de IT 1). Por entrar y salir por la misma interfaz, Linux puede enviar a Ventas 1 un *ICMP redirect* (aviso de que existe un camino más directo). Si el cliente lo acepta, que es lo habitual por defecto, los paquetes siguientes pueden ir directamente a IT 1 sin pasar por el router; por eso este rebote se observa con claridad en el primer `ping` (`-c 1`) tras vaciar la caché ARP.
 4.  El switch conmuta esa trama hacia el puerto de IT 1.
 
-En la captura se ve cada ICMP **dos veces** (entrada y salida del router por `veth-rs`), con distintas MAC pero las mismas IP: es la huella de un router que reenvía por una sola interfaz (*[router-on-a-stick](https://www.cisco.com/c/en/us/support/docs/lan-switching/inter-vlan-routing/10023-3.html)* sin VLAN).
+En la captura se ve cada ICMP **dos veces** (entrada y salida del router por `veth-rs`), con distintas MAC pero las mismas IP: es la huella de un router que reenvía por una sola interfaz (*[router-on-a-stick](https://www.cisco.com/c/en/us/support/docs/lan-switching/inter-vlan-routing/14976-50.html)* sin VLAN).
 
 ## Pruebas de comportamiento
 

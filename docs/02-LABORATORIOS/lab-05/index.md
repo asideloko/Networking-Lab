@@ -20,7 +20,7 @@ Las subredes separan el direccionamiento, pero mientras compartan un switch comp
 Las **VLAN** dividen un mismo switch en dominios de broadcast independientes. En este laboratorio se construyen tres (Ventas, IT y Administración), se unen al router mediante un *trunk* 802.1Q con subinterfaces (*router-on-a-stick*) y se aplica una política de filtrado entre ellas.
 
 !!! warning "Las VLAN no son por sí solas una barrera de seguridad suficiente"
-    Las VLAN **separan dominios de broadcast**. La comunicación **entre** ellas pasa por el router y debe controlarse mediante **enrutamiento y políticas de filtrado** (véase el apartado «Seguridad entre VLAN»). Una VLAN mal configurada (por ejemplo, un [trunk](https://www.cisco.com/c/en/us/support/docs/lan-switching/virtual-lans-vlan/10023-3.html) que admite VLAN que no debería) también puede romper la separación.
+    Las VLAN **separan dominios de broadcast**. La comunicación **entre** ellas pasa por el router y debe controlarse mediante **enrutamiento y políticas de filtrado** (véase el apartado «Seguridad entre VLAN»). Una VLAN mal configurada (por ejemplo, un [trunk](https://www.cisco.com/c/en/us/support/docs/lan-switching/inter-vlan-routing/14976-50.html) que admite VLAN que no debería) también puede romper la separación.
 
 !!! note "Continuidad con el laboratorio 04"
     Aquí el direccionamiento cambia: se pasa de las subredes VLSM de `10.0.0.0/24` a redes `/24` independientes por VLAN (`10.0.10.0/24`, `10.0.20.0/24`, `10.0.30.0/24`). No es una corrección del laboratorio 04: es **otro escenario**. En el 04 el tema es el reparto de direcciones; en este, la segmentación de capa 2, para la cual resulta más clara una subred `/24` por VLAN. Ambas tablas **no describen la misma infraestructura**.

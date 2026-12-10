@@ -42,7 +42,7 @@ Al terminar este laboratorio deberías poder:
 
 ## Resultado que se construirá
 
-Queda un firewall con política por defecto restrictiva y reglas explícitas entre tres zonas (LAN interna, DMZ e «Internet»); una DMZ con un servidor web (`10.0.99.10`) y un DNS público (`10.0.99.5`) que no alcanza la LAN; SSH con clave y huella del servidor verificada; y un servidor HTTPS de pruebas. Se comprueban los flujos permitidos y los bloqueados, y se contrasta cada medida con los principios de la tríada [CIA](https://csrc.nist.gov/glossary/term/cia_triad).
+Queda un firewall con política por defecto restrictiva y reglas explícitas entre tres zonas (LAN interna, DMZ e «Internet»); una DMZ con un servidor web (`10.0.99.10`) y un DNS público (`10.0.99.5`) que no alcanza la LAN; SSH con clave y huella del servidor verificada; y un servidor HTTPS de pruebas. Se comprueban los flujos permitidos y los bloqueados, y se contrasta cada medida con los principios de la tríada [CIA](https://csrc.nist.gov/glossary/term/CIA).
 
 ## Herramientas necesarias
 

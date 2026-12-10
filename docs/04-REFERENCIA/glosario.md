@@ -55,7 +55,7 @@ Definiciones breves de los términos que se usan a lo largo de la serie. Entre p
 **[OSPF](https://www.rfc-editor.org/rfc/rfc2328)** (15)
 :   Protocolo de enrutamiento de estado de enlace; los routers forman adyacencias, comparten la LSDB y calculan rutas con SPF.
 
-**[Router-on-a-Stick](https://www.cisco.com/c/en/us/support/docs/lan-switching/inter-vlan-routing/10023-3.html)** (05)
+**[Router-on-a-Stick](https://www.cisco.com/c/en/us/support/docs/lan-switching/inter-vlan-routing/14976-50.html)** (05)
 :   Router con subinterfaces que enruta entre VLAN a través de un único trunk.
 
 **[STP](https://1.ieee802.org/spanning-tree/) / [RSTP](https://1.ieee802.org/spanning-tree/)** (11)
@@ -86,7 +86,7 @@ Definiciones breves de los términos que se usan a lo largo de la serie. Entre p
 **[ACL](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/security/acls/acls-configuration-guide/access-control-lists.html)** (08)
 :   Lista ordenada de reglas de permitir/denegar que se aplica en un punto de control.
 
-**[CIA](https://csrc.nist.gov/glossary/term/cia_triad)** (08)
+**[CIA](https://csrc.nist.gov/glossary/term/CIA)** (08)
 :   Tríada de seguridad: confidencialidad, integridad y disponibilidad.
 
 **[DMZ](https://csrc.nist.gov/glossary/term/demilitarized_zone)** (08)
@@ -130,10 +130,10 @@ Definiciones breves de los términos que se usan a lo largo de la serie. Entre p
 **[MPLS](https://www.rfc-editor.org/rfc/rfc3031) / [SD-WAN](https://www.cisco.com/c/en/us/solutions/enterprise-networks/sd-wan/what-is-sd-wan.html)** (10)
 :   Reenvío por etiquetas dentro de un proveedor / gestión por políticas sobre varios transportes.
 
-**[NOC](https://www.cisco.com/c/en/us/products/routers/what-is-network-operations-center-noc.html) / [SIEM](https://csrc.nist.gov/glossary/term/security_information_and_event_management)** (13)
+**[NOC](https://www.cisco.com/c/dam/en_us/about/doing_business/legal/service_descriptions/docs/glossary-of-terms-for-cms.pdf) / [SIEM](https://csrc.nist.gov/glossary/term/security_information_and_event_management)** (13)
 :   Centro de operaciones de red / plataforma de correlación de eventos de seguridad.
 
-**[SASE](https://www.cisco.com/c/en/us/products/security/what-is-sase.html) / [Zero Trust](https://csrc.nist.gov/pubs/sp/800/207/final)** (12)
+**[SASE](https://www.cisco.com/site/us/en/learn/topics/security/what-is-secure-access-service-edge-sase.html) / [Zero Trust](https://csrc.nist.gov/pubs/sp/800/207/final)** (12)
 :   Servicio en la nube que combina red y seguridad / modelo de seguridad sin confianza implícita.
 
 **[VPC](https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html)** (12)
