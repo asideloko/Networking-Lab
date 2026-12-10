@@ -130,11 +130,15 @@ ip netns list
 ip netns exec cliente1 ping -c 2 10.0.1.3
 ```
 
+!!! warning "Antes del Paso 2"
+    Esta comprobación es solo informativa: el Paso 2 **aborta** si quedan recursos de los laboratorios 02 o 03 (por ejemplo `veth-host`, que lleva la marca de otro laboratorio). Antes de continuar ejecuta la limpieza del Laboratorio 03 y la sección «Revertir los cambios del host» del Laboratorio 02.
+
 ### Paso 2: Preparar el entorno
 
 El bloque detecta los nombres que utiliza este laboratorio, muestra los recursos existentes y solicita confirmación antes de eliminarlos.
 
 ```bash
+(
 # Inventario único de recursos administrados por este laboratorio.
 RECURSOS_LAB=(
   "ns:cliente1" "ns:cliente2" "ns:cliente3" "ns:cliente4" "ns:router" "ns:switch"
@@ -204,6 +208,7 @@ if [ -n "$EXISTENTES$IF_EXISTENTES" ] || [ "$ROUTE_MARKER" = 1 ]; then
     fi
   done
 fi
+)
 ```
 
 ### Paso 3: Crear namespaces
@@ -361,6 +366,7 @@ ip netns exec router ip addr add 10.0.0.22/29 dev veth-rs   # gateway de IT
 El router necesita saber cómo llegar a las subredes de Ventas e IT y tener NAT hacia Internet.
 
 ```bash
+(
 # Habilitar forwarding
 ip netns exec router sysctl -w net.ipv4.ip_forward=1
 
@@ -375,6 +381,15 @@ if [ -e /sys/class/net/veth-host ]; then
   echo "veth-host ya existe; comprueba y revierte el laboratorio anterior antes de continuar."
   exit 1
 fi
+# Interfaz de salida real del host; no se asume eth0.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida; revisa 'ip route'."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
+# Si el host ya usa 192.168.1.0/24, asignar 192.168.1.1 lo dejaría sin acceso a su propio gateway.
+if ip -4 route show | grep -q '^192\.168\.1\.0/24' || ip -4 -o addr show | grep -q 'inet 192\.168\.1\.'; then
+  echo "El host ya usa 192.168.1.0/24; elige otro rango para el enlace (por ejemplo 192.168.77.0/24) y úsalo en todos los pasos."
+  exit 1
+fi
 ip link add veth-host type veth peer name veth-wan
 ip link set veth-host alias networking-lab-lab-04
 ip link set veth-wan alias networking-lab-lab-04
@@ -387,19 +402,20 @@ ip link set veth-host up
 # Ruta por defecto del router hacia el host (sin ella no hay salida a Internet)
 ip netns exec router ip route add default via 192.168.1.1
 
-# El host reenvía y traduce el tráfico hacia la red real (cambia eth0 por tu interfaz)
+# El host reenvía y traduce el tráfico hacia la red real (por la interfaz $WAN_IF, que se guarda para la reversión)
+echo "$WAN_IF" > /tmp/lab04-wan_if
 if [ ! -e /tmp/lab04-ip_forward.orig ]; then
   sysctl -n net.ipv4.ip_forward > /tmp/lab04-ip_forward.orig
 fi
 sysctl -w net.ipv4.ip_forward=1
-if ! iptables -C FORWARD -i veth-host -o eth0 -s 192.168.1.0/24 -j ACCEPT; then
-  iptables -I FORWARD 1 -i veth-host -o eth0 -s 192.168.1.0/24 -j ACCEPT && touch /tmp/lab04-forward-out.added
+if ! iptables -C FORWARD -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT 2>/dev/null; then
+  iptables -I FORWARD 1 -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT && touch /tmp/lab04-forward-out.added
 fi
-if ! iptables -C FORWARD -i eth0 -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  iptables -I FORWARD 1 -i eth0 -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab04-forward-in.added
+if ! iptables -C FORWARD -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+  iptables -I FORWARD 1 -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab04-forward-in.added
 fi
-if ! iptables -t nat -C POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE; then
-  iptables -t nat -A POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab04-host-nat.added
+if ! iptables -t nat -C POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  iptables -t nat -A POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab04-host-nat.added
 fi
 
 # NAT
@@ -411,6 +427,7 @@ ip netns exec router iptables -A FORWARD -i veth-wan -o veth-rs -m conntrack --c
 if ! ip route show 10.0.0.0/24 | grep -q 'via 192.168.1.2'; then
   ip route add 10.0.0.0/24 via 192.168.1.2 && touch /tmp/lab04-host-route.added
 fi
+)
 ```
 
 ### Paso 9: Verificar conectividad dentro de la misma subred
@@ -460,14 +477,15 @@ ip netns exec ventas1 ping -c 2 10.0.0.2            # sigue funcionando: misma s
 ip netns exec ventas1 ip route add default via 10.0.0.14   # restaurar
 
 # 2. Dirección válida de la subred IT, pero sin ningún equipo
-ip netns exec ventas1 ping -c 2 -W 1 10.0.0.20      # Destination Host Unreachable
+ip netns exec ventas1 ping -c 2 -W 1 10.0.0.20      # sin respuesta: 100% de pérdida
+ip netns exec router ip neigh show 10.0.0.20   # INCOMPLETE/FAILED: nadie contesta el ARP
 ```
 
-**Por qué ocurre:** en la prueba 1 el kernel no tiene ninguna ruta hacia `10.0.0.17` (queda fuera de `10.0.0.0/28`), por eso falla de inmediato y sin enviar nada; dentro de la propia subred no hace falta gateway. En la prueba 2 el paquete sí llega al router, pero este no obtiene respuesta ARP de `10.0.0.20` y devuelve un ICMP *host unreachable*: la subred existe, el equipo no.
+**Por qué ocurre:** en la prueba 1 el kernel no tiene ninguna ruta hacia `10.0.0.17` (queda fuera de `10.0.0.0/28`), por eso falla de inmediato y sin enviar nada; dentro de la propia subred no hace falta gateway. En la prueba 2 el paquete sí llega al router, pero este no obtiene respuesta ARP de `10.0.0.20` (su entrada de vecinos queda `INCOMPLETE`/`FAILED`) y acaba devolviendo un ICMP *host unreachable* unos segundos después, cuando `ping -W 1` ya terminó, por eso solo se ve pérdida total: la subred existe, el equipo no.
 
 ### Experimento: máscara incorrecta y decisión de siguiente salto
 
-Se añade temporalmente `10.0.0.9/28` a `ventas2` (dirección libre dentro de Ventas). Se observa la decisión correcta y luego se reduce la máscara de `ventas1` de `/28` a `/29`: el destino `.9` quedará fuera del prefijo local y el host intentará usar el gateway `.14`. Las interfaces de este laboratorio son `veth-v1` y `veth-v2`:
+Se añade temporalmente `10.0.0.9/28` a `ventas2` (dirección libre dentro de Ventas). Se observa la decisión correcta y luego se reduce la máscara de `ventas1` de `/28` a `/29`: el destino `.9` quedará fuera del prefijo local y, como el gateway `.14` también queda fuera del `/29`, hará falta una ruta por defecto `onlink` para que el host pueda usarlo. Las interfaces de este laboratorio son `veth-v1` y `veth-v2`:
 
 ```bash
 sudo ip netns exec ventas2 ip addr add 10.0.0.9/28 dev veth-v2
@@ -475,16 +493,21 @@ sudo ip netns exec ventas1 ip route get 10.0.0.9
 
 sudo ip netns exec ventas1 ip addr del 10.0.0.1/28 dev veth-v1
 sudo ip netns exec ventas1 ip addr add 10.0.0.1/29 dev veth-v1
-sudo ip netns exec ventas1 ip route get 10.0.0.9
+# Al quitar la dirección /28 el kernel retiró también la ruta por defecto (su gateway dejó de ser alcanzable):
+sudo ip netns exec ventas1 ip route get 10.0.0.9        # Network is unreachable
+# Con /29, 10.0.0.14 queda fuera del prefijo local; para usarlo como gateway hay que marcarlo «onlink»:
+sudo ip netns exec ventas1 ip route add default via 10.0.0.14 dev veth-v1 onlink
+sudo ip netns exec ventas1 ip route get 10.0.0.9        # ahora sale «via 10.0.0.14»
 sudo ip netns exec ventas1 ip neigh show
 
-# Reversión exacta de las direcciones temporales.
+# Reversión exacta: direcciones temporales y ruta por defecto original.
 sudo ip netns exec ventas1 ip addr del 10.0.0.1/29 dev veth-v1
 sudo ip netns exec ventas1 ip addr add 10.0.0.1/28 dev veth-v1
+sudo ip netns exec ventas1 ip route replace default via 10.0.0.14
 sudo ip netns exec ventas2 ip addr del 10.0.0.9/28 dev veth-v2
 ```
 
-**Resultado esperado:** con `/28`, `10.0.0.9` es local y se resuelve directamente por ARP; con `/29`, queda fuera del prefijo local y el host intenta usar la ruta por defecto vía `10.0.0.14`. Se observa el cambio con `ip route get` y `ip neigh`; no confundas el resultado de la tabla con que el siguiente salto vaya a responder. Se ejecuta la reversión incluso si una prueba falla.
+**Resultado esperado:** con `/28`, `10.0.0.9` es local y se resuelve directamente por ARP; con `/29`, queda fuera del prefijo local: sin ruta por defecto el resultado es `Network is unreachable` (el kernel la retiró al quitar la dirección `/28`) y, una vez añadida la ruta `onlink`, `ip route get` muestra `via 10.0.0.14`. Se observa el cambio con `ip route get` y `ip neigh`; no confundas el resultado de la tabla con que el siguiente salto vaya a responder. Se ejecuta la reversión incluso si una prueba falla.
 
 ## Observación y análisis
 
@@ -605,6 +628,7 @@ La comprobación de solapamiento contrasta `10.0.0.0/25` (Ventas) con `10.0.0.64
 ## Revertir los cambios del host
 
 ```bash
+WAN_IF=$(cat /tmp/lab04-wan_if 2>/dev/null || true)   # interfaz que guardó el Paso 8
 NS_LEFT=0
 for ns in router switch ventas1 ventas2 ventas3 ventas4 it1 it2 it3; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
@@ -619,11 +643,12 @@ if [ "$NS_LEFT" = 0 ]; then
   for ns in router switch ventas1 ventas2 ventas3 ventas4 it1 it2 it3; do
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
-  if [ -f /tmp/lab04-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab04-host-nat.added; fi
-  if [ -f /tmp/lab04-forward-out.added ]; then iptables -D FORWARD -i veth-host -o eth0 -s 192.168.1.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-out.added; fi
-  if [ -f /tmp/lab04-forward-in.added ]; then iptables -D FORWARD -i eth0 -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-in.added; fi
+  if [ -f /tmp/lab04-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab04-host-nat.added; fi
+  if [ -f /tmp/lab04-forward-out.added ]; then iptables -D FORWARD -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-out.added; fi
+  if [ -f /tmp/lab04-forward-in.added ]; then iptables -D FORWARD -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-in.added; fi
   if [ -f /tmp/lab04-ip_forward.orig ]; then sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab04-ip_forward.orig)"; rm -f /tmp/lab04-ip_forward.orig; fi
   if [ -f /tmp/lab04-host-route.added ]; then ip route del 10.0.0.0/24 via 192.168.1.2 2>/dev/null || true; rm -f /tmp/lab04-host-route.added; fi
+  rm -f /tmp/lab04-wan_if
   if [ "$(cat /sys/class/net/veth-host/ifalias 2>/dev/null)" = networking-lab-lab-04 ]; then ip link del veth-host; fi
   for f in /sys/class/net/*/ifalias; do
     [ -r "$f" ] || continue

@@ -113,7 +113,7 @@ Un bit es una unidad de información. Un símbolo es un estado de señal transmi
 - **Atenuación:** la señal pierde potencia al propagarse; suele aumentar con la frecuencia y la longitud del cable.
 - **Ruido e interferencia:** ruido térmico, interferencia electromagnética y diafonía (*crosstalk*) alteran la señal recibida.
 - **SNR:** relación entre potencia de señal y potencia de ruido; se expresa habitualmente en dB. Una SNR menor aumenta la probabilidad de error si el sistema no puede compensarla.
-- **BER:** proporción de bits recibidos incorrectamente. La codificación y [FEC](https://www.rfc-editor.org/rfc/rfc3031) pueden corregir parte de los errores, pero no hacen ilimitada la capacidad del medio.
+- **BER:** proporción de bits recibidos incorrectamente. La codificación y la FEC (*forward error correction*, corrección de errores hacia adelante) pueden corregir parte de los errores, pero no hacen ilimitada la capacidad del medio.
 - **Autonegociación y dúplex:** los extremos acuerdan velocidad y modo. Un desajuste de dúplex puede producir colisiones, errores y rendimiento asimétrico; no se corrige aumentando la [MTU](https://www.rfc-editor.org/rfc/rfc1191).
 
 ### MTU, trama y rendimiento útil
@@ -203,11 +203,13 @@ Si no existen los namespaces, ejecuta los comandos del laboratorio 01 para crear
 Se anota ahora qué directorios [DNS](https://www.rfc-editor.org/rfc/rfc1034) por namespace existían ya en el equipo; la reversión borrará solo los que cree este laboratorio:
 
 ```bash
+(
 if [ -e /tmp/lab02-netns.preexistente ]; then echo "Existe el inventario previo de Lab02; ejecuta la reversión antes de repetir."; exit 1; fi
 touch /tmp/lab02-netns.preexistente
 for ns in cliente1 cliente2; do
   [ -e /etc/netns/$ns ] && echo "$ns" >> /tmp/lab02-netns.preexistente
 done
+)
 ```
 
 ### Paso 2: Crear una interfaz WAN para el router
@@ -215,9 +217,16 @@ done
 A continuación se conecta el router al host. Un par **veth** crea un enlace Ethernet virtual entre dos interfaces; **por sí mismo no proporciona conexión a Internet**. La salida real depende de la interfaz física del host (`eth0`, `wlan0`…), del reenvío IP y de la traducción que configuraremos en los pasos siguientes.
 
 ```bash
+(
 # Crear par veth para la conexión WAN; no reutilizar una interfaz ajena.
 if [ -e /sys/class/net/veth-host ]; then
   echo "veth-host ya existe; comprueba y revierte el laboratorio anterior antes de continuar."
+  exit 1
+fi
+# El enlace virtual usa 192.168.1.0/24: si el host ya usa ese rango (dirección o ruta),
+# asignar 192.168.1.1 lo dejaría sin acceso a su propio gateway. Se aborta antes de crear nada.
+if ip -4 route show | grep -q '^192\.168\.1\.0/24' || ip -4 -o addr show | grep -q 'inet 192\.168\.1\.'; then
+  echo "El host ya usa 192.168.1.0/24; elige otro rango para el enlace (por ejemplo 192.168.77.0/24) y úsalo en todos los pasos."
   exit 1
 fi
 ip link add veth-host type veth peer name veth-wan
@@ -227,6 +236,7 @@ ip link set veth-wan alias networking-lab-lab-02
 # veth-host permanece en el host (namespace raíz)
 # veth-wan lo asignamos al router
 ip link set veth-wan netns router
+)
 ```
 
 ### Paso 3: Configurar IP en la interfaz WAN del router
@@ -243,7 +253,7 @@ ip addr add 192.168.1.1/24 dev veth-host
 ip link set veth-host up
 ```
 
-**Nota:** Se ejecuta `ip addr show` y se comprueba que ninguna interfaz real del host use ya `192.168.1.0/24`; si es así, se elige otro rango para el enlace virtual.
+**Nota:** el Paso 2 comprueba automáticamente que el host no use ya `192.168.1.0/24` (por dirección o por ruta) y se detiene si hay choque; en ese caso se elige otro rango para el enlace virtual y se usa en todos los pasos. Asignar `192.168.1.1` a `veth-host` en una red que ya lo usa como gateway dejaría al host sin salida.
 
 ### Paso 4: Dar al router una ruta por defecto hacia el host
 
@@ -253,21 +263,28 @@ El router solo conoce sus redes directamente conectadas (`10.0.1.0/24` y `192.16
 ip netns exec router ip route add default via 192.168.1.1
 ```
 
-El host también debe reenviar y traducir el tráfico del enlace de laboratorio hacia la red real. Se sustituye `eth0` por la interfaz de salida a Internet (`ip route get 8.8.8.8` la muestra):
+El host también debe reenviar y traducir el tráfico del enlace de laboratorio hacia la red real. La interfaz de salida a Internet **no se asume**: el bloque la obtiene de `ip route get 8.8.8.8` (puede ser `eth0`, `wlan0`, `ens33`, `tun0`…) y la guarda en `/tmp/lab02-wan_if` para la reversión. Si las reglas apuntaran a una interfaz equivocada se instalarían sin error pero nunca coincidirían y los clientes se quedarían sin salida:
 
 ```bash
-# Si una ejecución anterior se interrumpió, restaura primero el estado que guardó.
+(
+# Interfaz de salida real del host; no se asume eth0.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida; revisa 'ip route'."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
+# Si una ejecución anterior se interrumpió, restaura primero el estado que guardó
+# (con la interfaz que se usó entonces).
+OLD_WAN=$(cat /tmp/lab02-wan_if 2>/dev/null || echo "$WAN_IF")
 # Solo retira NAT cuando el marcador demuestra que lo añadió este laboratorio.
 if [ -f /tmp/lab02-host-nat.added ]; then
-  iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true
+  iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o "$OLD_WAN" -j MASQUERADE 2>/dev/null || true
   rm -f /tmp/lab02-host-nat.added
 fi
 if [ -f /tmp/lab02-forward-out.added ]; then
-  iptables -D FORWARD -i veth-host -o eth0 -j ACCEPT 2>/dev/null || true
+  iptables -D FORWARD -i veth-host -o "$OLD_WAN" -j ACCEPT 2>/dev/null || true
   rm -f /tmp/lab02-forward-out.added
 fi
 if [ -f /tmp/lab02-forward-in.added ]; then
-  iptables -D FORWARD -i eth0 -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
+  iptables -D FORWARD -i "$OLD_WAN" -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
   rm -f /tmp/lab02-forward-in.added
 fi
 if [ -f /tmp/lab02-host-route.added ]; then
@@ -281,9 +298,11 @@ fi
 # Guarda una copia nueva y aplica los cambios del host.
 sysctl -n net.ipv4.ip_forward > /tmp/lab02-ip_forward.orig
 sysctl -w net.ipv4.ip_forward=1
-if ! iptables -t nat -C POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE; then
-  iptables -t nat -A POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab02-host-nat.added
+echo "$WAN_IF" > /tmp/lab02-wan_if
+if ! iptables -t nat -C POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  iptables -t nat -A POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab02-host-nat.added
 fi
+)
 ```
 
 !!! danger "Cambio en el host (no en un namespace)"
@@ -312,10 +331,10 @@ ip netns exec router sysctl -w net.ipv4.ip_forward=1
 
 # Configurar NAT en el router
 ip netns exec router iptables -t nat -A POSTROUTING -o veth-wan -j MASQUERADE
-if ! ip netns exec router iptables -C FORWARD -i br0 -o veth-wan -j ACCEPT; then
+if ! ip netns exec router iptables -C FORWARD -i br0 -o veth-wan -j ACCEPT 2>/dev/null; then
   ip netns exec router iptables -A FORWARD -i br0 -o veth-wan -j ACCEPT && touch /tmp/lab02-router-forward-out.added
 fi
-if ! ip netns exec router iptables -C FORWARD -i veth-wan -o br0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
+if ! ip netns exec router iptables -C FORWARD -i veth-wan -o br0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
   ip netns exec router iptables -A FORWARD -i veth-wan -o br0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab02-router-forward-in.added
 fi
 ```
@@ -374,7 +393,7 @@ ip netns exec cliente1 curl -I http://google.com
     Se repite este paso con cada cliente que necesite resolver nombres en los laboratorios siguientes. (Alternativa rápida: `nslookup google.com 8.8.8.8`.)
 
 !!! warning "El firewall del host también filtra el tráfico reenviado"
-    El tráfico del laboratorio **atraviesa el equipo real** (de `veth-host` a `eth0`), así que lo evalúa el *firewall* del host. Si el NAT está bien y aun así no hay salida a Internet, revisa su política de reenvío: Docker, `ufw` y algunas distribuciones dejan la cadena `FORWARD` en `DROP` por defecto.
+    El tráfico del laboratorio **atraviesa el equipo real** (de `veth-host` a la interfaz de salida), así que lo evalúa el *firewall* del host. Si el NAT está bien y aun así no hay salida a Internet, revisa su política de reenvío: Docker, `ufw` y algunas distribuciones dejan la cadena `FORWARD` en `DROP` por defecto.
 
     ```bash
     iptables -S FORWARD | head -5      # política (-P FORWARD ...) y reglas
@@ -384,11 +403,12 @@ ip netns exec cliente1 curl -I http://google.com
     Si la política es `DROP`, permite **solo** este enlace y retíralo al terminar (la reversión al final del laboratorio lo incluye):
 
     ```bash
-    if ! iptables -C FORWARD -i veth-host -o eth0 -j ACCEPT; then
-      iptables -I FORWARD -i veth-host -o eth0 -j ACCEPT && touch /tmp/lab02-forward-out.added
+    WAN_IF=$(cat /tmp/lab02-wan_if)   # la guardó el Paso 4
+    if ! iptables -C FORWARD -i veth-host -o "$WAN_IF" -j ACCEPT 2>/dev/null; then
+      iptables -I FORWARD -i veth-host -o "$WAN_IF" -j ACCEPT && touch /tmp/lab02-forward-out.added
     fi
-    if ! iptables -C FORWARD -i eth0 -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-      iptables -I FORWARD -i eth0 -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab02-forward-in.added
+    if ! iptables -C FORWARD -i "$WAN_IF" -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+      iptables -I FORWARD -i "$WAN_IF" -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab02-forward-in.added
     fi
     ```
 
@@ -549,11 +569,14 @@ ip netns exec router iptables -t nat -L -v
 Se instala `iperf3` si no está disponible y se mide el rendimiento entre Cliente 1 y el router.
 
 ```bash
-# En el router (servidor)
-ip netns exec router iperf3 -s &
+# En el router (servidor, en segundo plano y con archivo PID para poder detenerlo)
+ip netns exec router iperf3 -s -D -I /tmp/lab02-iperf3.pid
 
 # En Cliente 1
 ip netns exec cliente1 iperf3 -c 10.0.1.1
+
+# Al terminar, detén el servidor: si queda vivo, la reversión se niega a borrar el router
+kill "$(cat /tmp/lab02-iperf3.pid)" && rm -f /tmp/lab02-iperf3.pid
 ```
 
 **Interpretación del resultado:** el throughput medido es el rendimiento que el host pudo procesar durante la prueba, no la velocidad nominal de un enlace físico. Depende de CPU, planificación, carga del sistema, tamaño de ventana y segmentos TCP, buffers y versión de `iperf3`. Se repite la prueba en condiciones comparables antes de atribuir una diferencia a la red.
@@ -571,6 +594,13 @@ ip netns exec cliente1 iperf3 -c 10.0.1.1
 Al terminar se deshace **solo lo que se hizo aquí** (sin borrar reglas ajenas):
 
 ```bash
+# Detiene el servidor iperf3 de la Prueba 3 si quedó activo (solo si su PID corresponde a este laboratorio).
+if [ -s /tmp/lab02-iperf3.pid ]; then
+  PID=$(cat /tmp/lab02-iperf3.pid)
+  if [ -r "/proc/$PID/cmdline" ] && tr '\0' ' ' < "/proc/$PID/cmdline" | grep -q 'iperf3.*lab02-iperf3.pid'; then kill "$PID"; sleep 1; fi
+  rm -f /tmp/lab02-iperf3.pid
+fi
+WAN_IF=$(cat /tmp/lab02-wan_if 2>/dev/null || true)   # interfaz que guardó el Paso 4
 NS_LEFT=0
 for ns in cliente1 cliente2 router; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
@@ -586,12 +616,12 @@ if [ "$NS_LEFT" = 0 ]; then
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
   # Reglas del host: retirar solo las marcadas como añadidas por Lab02.
-  if [ -f /tmp/lab02-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab02-host-nat.added; fi
-  if [ -f /tmp/lab02-forward-out.added ]; then iptables -D FORWARD -i veth-host -o eth0 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab02-forward-out.added; fi
-  if [ -f /tmp/lab02-forward-in.added ]; then iptables -D FORWARD -i eth0 -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab02-forward-in.added; fi
+  if [ -f /tmp/lab02-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab02-host-nat.added; fi
+  if [ -f /tmp/lab02-forward-out.added ]; then iptables -D FORWARD -i veth-host -o "$WAN_IF" -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab02-forward-out.added; fi
+  if [ -f /tmp/lab02-forward-in.added ]; then iptables -D FORWARD -i "$WAN_IF" -o veth-host -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab02-forward-in.added; fi
   if [ -f /tmp/lab02-host-route.added ]; then ip route del 10.0.1.0/24 via 192.168.1.2 2>/dev/null || true; rm -f /tmp/lab02-host-route.added; fi
   if [ -f /tmp/lab02-ip_forward.orig ]; then sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab02-ip_forward.orig)"; rm -f /tmp/lab02-ip_forward.orig; fi
-  rm -f /tmp/lab02-router-forward-out.added /tmp/lab02-router-forward-in.added
+  rm -f /tmp/lab02-router-forward-out.added /tmp/lab02-router-forward-in.added /tmp/lab02-wan_if
   if [ "$(cat /sys/class/net/veth-host/ifalias 2>/dev/null)" = networking-lab-lab-02 ]; then ip link del veth-host; fi
   if [ -f /tmp/lab02-netns.preexistente ]; then
     for ns in cliente1 cliente2; do grep -qx "$ns" /tmp/lab02-netns.preexistente || rm -rf "/etc/netns/$ns"; done
@@ -608,7 +638,7 @@ else
 fi
 ```
 
-Si el equipo ya tenía `ip_forward=1`, el paso 2 lo deja en 1, que es su valor original. Si se borró `/tmp/lab02-ip_forward.orig` o se abrió otra sesión, se consulta el valor anotado antes de empezar. Se comprueba el resultado con `iptables -t nat -S POSTROUTING` y `sysctl net.ipv4.ip_forward`.
+Si el equipo ya tenía `ip_forward=1`, el Paso 4 lo deja en 1, que es su valor original. Si se borró `/tmp/lab02-ip_forward.orig` o se abrió otra sesión, se consulta el valor anotado antes de empezar. Se comprueba el resultado con `iptables -t nat -S POSTROUTING` y `sysctl net.ipv4.ip_forward`.
 
 ## Profundización: capa física, señalización y límites de la simulación
 

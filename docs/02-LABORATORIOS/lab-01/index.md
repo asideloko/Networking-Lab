@@ -70,7 +70,7 @@ La construcción utiliza seis términos que se repiten a lo largo de la colecci�
 -   Linux (Debian/Ubuntu recomendado) con `root` o `CAP_NET_ADMIN` y `CAP_NET_RAW`; el kernel debe permitir *network namespaces*, bridges y `veth`.
 -   Android/Termux permite consultar la documentación, pero no es un entorno compatible garantizado para ejecutar estas prácticas: el sandbox de Android normalmente no concede las capacidades de red necesarias. Se usa una VM o PC Linux.
 -   Comandos: `ip`, `ping`, `tcpdump` (`nslookup` y `curl` se usarán a partir del laboratorio 02).
--   Paquetes que se usan a lo largo de la serie (instálalos una vez): `sudo apt install tcpdump traceroute iperf3 dnsutils curl`.
+-   Paquetes que se usan a lo largo de la serie (instálalos una vez): `sudo apt install tcpdump traceroute iperf3 dnsutils curl ethtool conntrack`.
 -   Editor de texto para scripts (opcional).
 
 ## Topología
@@ -111,7 +111,7 @@ La configuración requiere permisos de root:
 sudo -i
 ```
 
-En los laboratorios 01 a 05 los comandos se muestran sin `sudo` porque se asume esta sesión de root; desde el laboratorio 06 aparece `sudo` explícito. Si trabajas con un usuario normal, antepón `sudo` a cada orden en todos los laboratorios.
+En los laboratorios 01 a 05 la mayoría de los comandos se muestran sin `sudo` porque se asume esta sesión de root; los bloques de «Profundización» y desde el laboratorio 06 incluyen `sudo` explícito (en una sesión de root funciona igual). Si trabajas con un usuario normal, antepón `sudo` a cada orden en todos los laboratorios.
 
 ### Paso 2: Crear los namespaces
 
@@ -443,6 +443,7 @@ El valor sysfs `ageing_time` del bridge se expresa en centésimas de segundo. Un
 Para distinguir el flooding de ARP broadcast del *unknown-unicast flooding*, se añade temporalmente un puerto de observación sin dirección IP. El cliente 1 usará una entrada ARP permanente para que la resolución ARP no aprenda primero la MAC de cliente 2 en la FDB.
 
 ```bash
+(
 if sudo ip netns list | awk '{print $1}' | grep -Fxq observador; then echo "observador ya existe; ejecuta la limpieza antes de repetir."; exit 1; fi
 if sudo ip link show veth-obs >/dev/null 2>&1; then echo "veth-obs ya existe; no se modifica."; exit 1; fi
 sudo ip netns add observador
@@ -457,12 +458,13 @@ sudo ip netns exec router ip link set veth-obs up
 sudo ip netns exec observador ip link set veth-obs-ns up
 MAC_C2=$(sudo ip netns exec cliente2 cat /sys/class/net/veth-c2/address)
 sudo ip netns exec cliente1 ip neigh replace 10.0.1.3 lladdr "$MAC_C2" nud permanent dev veth-c1
-if ! sudo ip netns exec router bridge fdb flush br br0 dynamic; then
-  echo "Tu combinación de iproute2/kernel no admite bridge fdb flush; elimina solo la entrada dinámica de MAC destino o espera el ageing_time del bridge."
+if ! sudo ip netns exec router bridge fdb flush dev br0 dynamic; then
+  echo "Tu combinación de iproute2/kernel no admite `bridge fdb flush dev br0 dynamic`; elimina solo la entrada dinámica de MAC destino o espera el ageing_time del bridge."
   MAC_C2=$(sudo ip netns exec cliente2 cat /sys/class/net/veth-c2/address)
   sudo ip netns exec router bridge fdb del "$MAC_C2" dev veth-r2 master 2>/dev/null || true
 fi
 sudo ip netns exec router bridge fdb show br br0
+)
 ```
 
 La captura del puerto observador se inicia en una terminal:
