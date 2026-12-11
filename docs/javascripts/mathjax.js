@@ -20,7 +20,9 @@ window.MathJax = {
 if (window.document$) {
   window.document$.subscribe(function () {
     if (!window.MathJax || !window.MathJax.typesetPromise) return;
-    window.MathJax.startup.output.clearCache();
+    var out = window.MathJax.startup.output;
+    if (out.clearFontCache) out.clearFontCache();   // salida SVG
+    else if (out.clearCache) out.clearCache();      // salida CHTML
     window.MathJax.typesetClear();
     window.MathJax.texReset();
     window.MathJax.typesetPromise();

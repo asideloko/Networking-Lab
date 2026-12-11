@@ -1,8 +1,14 @@
-/* Fórmulas MathJax: heredan el color del texto (claro y oscuro) y no desbordan en móvil. */
+/* Fórmulas MathJax (salida SVG).
+   El tema aplica `.md-typeset svg { height:auto; max-width:100% }`; dentro del contenedor de MathJax,
+   que se ajusta a su contenido, ese max-width en porcentaje se resuelve a 0 y el SVG queda en 1×1 px
+   (la fórmula "desaparece"). Se restaura el tamaño intrínseco y el desborde lo gestiona el contenedor. */
+.md-typeset mjx-container[jax="SVG"] > svg { max-width: none; }
+
+/* Heredan el color del texto (tema claro y oscuro) y no desbordan en móvil. */
+.md-typeset .arithmatex mjx-container { color: inherit; }
 .md-typeset .arithmatex mjx-container[display="true"] {
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  max-width: 100%;
   margin: 1em 0;
 }
-.md-typeset .arithmatex mjx-container { color: inherit; }
