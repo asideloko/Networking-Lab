@@ -1,0 +1,8 @@
+/* Fórmulas MathJax: heredan el color del texto (claro y oscuro) y no desbordan en móvil. */
+.md-typeset .arithmatex mjx-container[display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  margin: 1em 0;
+}
+.md-typeset .arithmatex mjx-container { color: inherit; }

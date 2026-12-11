@@ -19,6 +19,7 @@ extra_css = [
   "stylesheets/nl-tablas.css",
   "stylesheets/secopsmx-familia.css",
   "stylesheets/nl-familia.css",
+  "stylesheets/nl-math.css",
 ]
 
 extra_javascript = [
@@ -27,6 +28,8 @@ extra_javascript = [
   "javascripts/nl.js",
   "javascripts/nl-tablas.js",
   "javascripts/nl-flow.js",
+  "javascripts/mathjax.js",
+  "javascripts/mathjax/tex-svg.js",
 ]
 
 dev_addr = "localhost:8000"

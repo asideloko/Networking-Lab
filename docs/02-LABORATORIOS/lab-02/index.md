@@ -98,7 +98,7 @@ Cuando una cifra de esta práctica parezca describir «la red», conviene pregun
 
 ### Bits, símbolos, codificación y modulación
 
-Un bit es una unidad de información. Un símbolo es un estado de señal transmitido durante un intervalo. En una modulación M-aria ideal, un símbolo puede representar hasta `log2(M)` bits, pero los códigos de línea, la redundancia, la codificación de error, los símbolos reservados y el uso de varios pares hacen que la tasa útil no se obtenga multiplicando sin más la tasa de símbolos por ese valor.
+Un bit es una unidad de información. Un símbolo es un estado de señal transmitido durante un intervalo. En una modulación M-aria ideal, un símbolo puede representar hasta \(\log_2 M\) bits, pero los códigos de línea, la redundancia, la codificación de error, los símbolos reservados y el uso de varios pares hacen que la tasa útil no se obtenga multiplicando sin más la tasa de símbolos por ese valor.
 
 | PHY Ethernet de cobre | Medio y señalización (resumen) | Qué demuestra |
 |---|---|---|
@@ -668,7 +668,7 @@ PAM representa niveles de amplitud; QAM combina amplitud y fase y es habitual en
 La señal recibida no llega idéntica a la transmitida. La **atenuación** reduce su potencia con la distancia y la frecuencia; el **ruido** añade energía no deseada; la **diafonía** (NEXT/FEXT) acopla señal entre pares; y la interferencia electromagnética puede elevar los errores. La relación señal/ruido se expresa como:
 
 \[
-SNR_{dB}=10\log_{10}\left(\frac{P_{señal}}{P_{ruido}}\right)
+\mathrm{SNR}_{\mathrm{dB}} = 10\,\log_{10}\!\left(\frac{P_{\text{señal}}}{P_{\text{ruido}}}\right)
 \]
 
 Un SNR menor reduce el margen para distinguir símbolos y puede aumentar la tasa de error. En cobre, la categoría, longitud, terminación, balance de pares y entorno electromagnético condicionan el margen; en fibra importan la atenuación, conectores, empalmes y presupuesto óptico. Un enlace puede negociar a una velocidad menor o presentar errores aun cuando `LOWER_UP` indique portadora.
@@ -680,10 +680,10 @@ No debe confundirse **codificación de línea** (cómo se representan bits/trans
 | Estándar | Señalización física relevante | Precisión didáctica |
 |---|---|---|
 | 100BASE-TX | 4B/5B y MLT-3 sobre dos pares; 125 MBd | MLT-3 no es PAM ni QAM |
-| 1000BASE-T | PAM-5 multidimensional sobre cuatro pares; 125 MBd por par, con cancelación de eco y diafonía | No se calcula su tasa agregada aplicando sin más `log2(5)` a un único par |
+| 1000BASE-T | PAM-5 multidimensional sobre cuatro pares; 125 MBd por par, con cancelación de eco y diafonía | No se calcula su tasa agregada aplicando sin más \(\log_2 5\) a un único par |
 | 10GBASE-T | PAM-16 con codificación 128-DSQ; 800 MBd por par y procesamiento avanzado sobre cuatro pares | Mayor densidad de símbolos exige más SNR y cableado de categoría adecuada |
 
-QAM aparece en tecnologías como DOCSIS, Wi-Fi y ciertos sistemas DSL; no debe atribuirse a 1000BASE-T ni a 10GBASE-T. En una modulación M-PAM ideal, cada símbolo puede representar hasta `log2(M)` bits antes de considerar codificación, redundancia y dimensiones; no equivale automáticamente al rendimiento útil del enlace.
+QAM aparece en tecnologías como DOCSIS, Wi-Fi y ciertos sistemas DSL; no debe atribuirse a 1000BASE-T ni a 10GBASE-T. En una modulación M-PAM ideal, cada símbolo puede representar hasta \(\log_2 M\) bits antes de considerar codificación, redundancia y dimensiones; no equivale automáticamente al rendimiento útil del enlace.
 
 ### Dúplex, autonegociación y MTU
 

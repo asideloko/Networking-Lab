@@ -88,8 +88,8 @@ Los prefijos no se eligen por intuición. Para cada subred:
 
 1. Cuenta los hosts requeridos, incluidos gateway, servidores e interfaces de infraestructura.
 2. Ordena los requerimientos de mayor a menor para evitar fragmentar el espacio.
-3. Se busca el menor número de bits de host `h` que cumpla `2^h - 2 >= hosts` (para subredes IPv4 convencionales; `/31` punto a punto es una excepción específica).
-4. Se calcula el prefijo `/(32-h)` y el tamaño del bloque `2^h` direcciones.
+3. Se busca el menor número de bits de host \(h\) que cumpla \(2^{h}-2 \ge \text{hosts}\) (para subredes IPv4 convencionales; `/31` punto a punto es una excepción específica).
+4. Se calcula el prefijo \(/(32-h)\) y el tamaño del bloque \(2^{h}\) direcciones.
 5. Alinea la siguiente dirección de red al múltiplo del tamaño de bloque, determina broadcast y rango usable, y se verifica que no haya solapamientos.
 
 La decisión de red local se obtiene con una operación AND bit a bit entre IP y máscara: `1 AND 1 = 1`; cualquier otro par produce `0`. Por ejemplo, `10.0.0.18 AND 255.255.255.248 = 10.0.0.16`, por lo que `10.0.0.18/29` pertenece a `10.0.0.16/29`. Si el destino AND máscara produce otra red, el host no hace ARP por el destino: consulta la tabla de rutas y resuelve por ARP la MAC del siguiente salto (normalmente el gateway).
@@ -102,7 +102,7 @@ Antes de calcular subredes conviene fijar cinco ideas:
 
 - Una **dirección IPv4** son 32 bits escritos como cuatro octetos, por ejemplo `10.0.0.18`.
 - La **máscara** (`255.255.255.248`) o el **prefijo CIDR** (`/29`) indica cuántos bits identifican la red; los restantes identifican al host. En `/29` hay 29 bits de red y 3 de host.
-- Con `h` bits de host, la subred tiene `2^h` direcciones. La primera es la **dirección de red** y la última la de **broadcast**, así que quedan `2^h − 2` utilizables: en un `/29` hay 8 direcciones y 6 utilizables.
+- Con \(h\) bits de host, la subred tiene \(2^{h}\) direcciones. La primera es la **dirección de red** y la última la de **broadcast**, así que quedan \(2^{h}-2\) utilizables: en un `/29` hay 8 direcciones y 6 utilizables.
 - Para decidir si un destino es local, el equipo aplica la máscara a la dirección (AND bit a bit) y compara con sus redes conectadas: si coincide, resuelve su MAC por ARP; si no, envía el paquete al *gateway*.
 - **VLSM** no es otra tecnología: consiste en repartir un bloque con prefijos de distinto tamaño según las necesidades de cada grupo.
 
@@ -609,7 +609,7 @@ Con el bloque `192.168.10.0/24`, diseña subredes para Ventas (**60** hosts), So
 La variación dimensiona Ventas para **25 equipos** con un crecimiento previsto del **50 %** en dos años, incluyendo el gateway.
 
 ??? success "Solución"
-    25 × 1,5 ≈ 38 equipos + 1 gateway = 39 direcciones. `/27` ofrece 30 útiles (insuficiente); `/26` ofrece 62: **`/26`**. Dimensionar solo para hoy obliga a renumerar al crecer.
+    \(25 \times 1{,}5 \approx 38\) equipos + 1 gateway = 39 direcciones. `/27` ofrece 30 útiles (insuficiente); `/26` ofrece 62: **`/26`**. Dimensionar solo para hoy obliga a renumerar al crecer.
 
 ### Prueba 6: Detección de solapamientos
 
@@ -670,7 +670,7 @@ Ejemplo: `10.0.0.18/29` pertenece a `10.0.0.16/29`. La máscara `/29` equivale a
 ### Algoritmo VLSM verificable
 
 1. Ordena los segmentos por demanda de hosts, de mayor a menor.
-2. Se añade red y broadcast en IPv4 tradicional: para H hosts, busca el menor n tal que `2^n - 2 ≥ H`.
+2. Se añade red y broadcast en IPv4 tradicional: para H hosts, busca el menor \(n\) tal que \(2^{n}-2 \ge H\).
 3. El prefijo es `32 - n`.
 4. Se calcula el tamaño del bloque y alinea el inicio al múltiplo correspondiente.
 5. Se asigna gateway y hosts sin usar red ni broadcast.

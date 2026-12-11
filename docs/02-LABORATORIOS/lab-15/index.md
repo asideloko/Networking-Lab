@@ -192,7 +192,7 @@ sudo ip netns exec fin ping -c 3 192.168.100.2
 
 1. Ordenar las necesidades de mayor a menor cantidad de hosts (incluyendo redes del mismo tamaño).
 2. Para cada segmento, sumar red y broadcast (`hosts + 2`) y redondear al siguiente tamaño potencia de dos.
-3. Calcular el prefijo: `32 − log2(tamaño del bloque)`; comprobar que el bloque queda alineado en su frontera de red.
+3. Calcular el prefijo: \(32-\log_2(\text{tamaño del bloque})\); comprobar que el bloque queda alineado en su frontera de red.
 4. Asignar cada bloque dentro de `10.0.0.0/22`, sin solapamientos, reservando espacio de crecimiento.
 5. Verificar red, broadcast, rango útil, gateway y máscara de cada segmento.
 
