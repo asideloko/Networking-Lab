@@ -90,6 +90,7 @@ En el laboratorio 01 se crea un bridge `br0` dentro del router para conectar los
 
 ```bash
 (
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ "$(ip netns exec router cat /sys/class/net/lo/ifalias 2>/dev/null)" != networking-lab-owned ]; then
   echo "router no tiene la marca de propiedad Networking Lab; se aborta la migración."
   exit 1
@@ -288,7 +289,12 @@ ip netns exec cliente3 ping -c 4 8.8.8.8
 ip netns exec cliente4 curl -I http://google.com
 ```
 
-Si `curl` no resuelve el nombre, se consulta la nota «DNS dentro de un namespace» del laboratorio 02: cada namespace necesita su propio `/etc/netns/<ns>/resolv.conf`.
+Si `curl` no resuelve el nombre, se aplica a estos namespaces la nota «DNS dentro de un namespace» del laboratorio 02: cada namespace necesita su propio `/etc/netns/<ns>/resolv.conf` y `cliente3` y `cliente4` son nuevos.
+
+```bash
+sudo mkdir -p /etc/netns/cliente3 /etc/netns/cliente4
+echo 'nameserver 8.8.8.8' | sudo tee /etc/netns/cliente3/resolv.conf /etc/netns/cliente4/resolv.conf
+```
 
 ## Observación del funcionamiento del switch
 
@@ -315,7 +321,7 @@ También se ven entradas con `permanent` o `self`: corresponden a las MAC de las
 
 ### Paso 13: Capturar tráfico en el switch
 
-Para observar cómo el switch reenvía tramas, se captura en el bridge. Al abrir `tcpdump` sobre `br0` la interfaz pasa a modo promiscuo y ve las tramas que **atraviesan** el bridge, pero no distingue por sí sola por qué puerto entró o salió cada una; para comprobar que el reenvío es selectivo, captura además en un puerto concreto (por ejemplo `-i veth-s4`, que **no** debería ver el ping entre Cliente 1 y Cliente 3 una vez aprendidas las MAC):
+Para observar cómo el switch reenvía tramas, se captura en el bridge. Debe tenerse en cuenta que `br0` ve el tráfico que **entra o sale por el propio bridge**, no distingue por sí solo por qué puerto físico salió cada trama; para comprobar que el reenvío es selectivo, captura además en un puerto concreto (por ejemplo `-i veth-s4`, que **no** debería ver el ping entre Cliente 1 y Cliente 3 una vez aprendidas las MAC):
 
 ```bash
 # Capturar en el switch (interfaz br0)
@@ -393,6 +399,7 @@ Es posible cambiar la MTU para soportar jumboframes entre Cliente 1 y Cliente 3.
 
 ```bash
 (
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 MTU_FILE=/tmp/lab03-mtu.before
 if [ -e "$MTU_FILE" ]; then echo "Existe $MTU_FILE; restaura la MTU o ejecuta la limpieza de Lab03."; exit 1; fi
 : > "$MTU_FILE"
@@ -422,6 +429,9 @@ El Paso 15 anterior muestra un error local del origen; esta prueba crea un segun
 
 ```bash
 (
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
+if [ -e /tmp/lab03-router-ip_forward.orig ]; then echo "Existe /tmp/lab03-router-ip_forward.orig; ejecuta la limpieza de Lab03 antes de repetir."; exit 1; fi
+if sudo ip netns list | awk '{print $1}' | grep -Fxq remote; then echo "remote ya existe; ejecuta la limpieza de Lab03 antes de repetir."; exit 1; fi
 sudo ip netns add remote
 sudo ip netns exec remote ip link set lo alias networking-lab-owned
 sudo ip link add veth-rmt type veth peer name veth-remote
@@ -434,11 +444,13 @@ sudo ip netns exec remote ip addr add 10.0.2.2/24 dev veth-remote
 sudo ip netns exec router ip link set veth-rmt mtu 1200 up
 sudo ip netns exec remote ip link set veth-remote mtu 1200 up
 sudo ip netns exec remote ip link set lo up
-# Ruta de retorno: sin ella remote no puede contestar a 10.0.1.0/24 y todos los ping fallarían.
-sudo ip netns exec remote ip route add default via 10.0.2.1
-if [ -e /tmp/lab03-router-ip_forward.orig ]; then echo "Existe /tmp/lab03-router-ip_forward.orig; ejecuta la limpieza de Lab03 antes de repetir."; exit 1; fi
+# remote necesita una ruta de regreso hacia la red de los clientes; sin ella la ida funcionaría y nunca habría respuesta.
+sudo ip netns exec remote ip route add 10.0.1.0/24 via 10.0.2.1
 sudo ip netns exec router sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab03-router-ip_forward.orig >/dev/null
 sudo ip netns exec router sysctl -w net.ipv4.ip_forward=1
+
+# Se olvida cualquier MTU aprendida antes por Cliente 1 (si no, el ping fallaría en local sin llegar a la red).
+sudo ip netns exec cliente1 ip route flush cache
 
 # El datagrama IP de 1200 bytes (1172 de datos ICMP + 28 de cabeceras) debe pasar.
 sudo ip netns exec cliente1 ping -M do -c 2 -s 1172 10.0.2.2
@@ -446,12 +458,13 @@ sudo ip netns exec cliente1 ping -M do -c 2 -s 1172 10.0.2.2
 # Un datagrama mayor requiere ICMP type 3/code 4 desde el router.
 sudo ip netns exec cliente1 ping -M do -c 2 -s 1300 10.0.2.2 || true
 
+# Cliente 1 ya aprendió la MTU 1200 con el ICMP anterior: se olvida para que la prueba parta de cero.
+sudo ip netns exec cliente1 ip route flush cache
+
 # Bloquear solo el mensaje ICMP Fragmentation Needed dirigido a Cliente 1.
 if ! sudo ip netns exec router iptables -C OUTPUT -p icmp --icmp-type fragmentation-needed -d 10.0.1.2 -j DROP 2>/dev/null; then
   sudo ip netns exec router iptables -I OUTPUT 1 -p icmp --icmp-type fragmentation-needed -d 10.0.1.2 -j DROP && touch /tmp/lab03-pmtud-icmp-drop.added
 fi
-# El ping anterior dejó en Cliente 1 la MTU aprendida (1200) en caché; se borra para que el bloqueo sea visible.
-sudo ip netns exec cliente1 ip route flush cache
 sudo ip netns exec cliente1 ping -M do -c 2 -W 1 -s 1300 10.0.2.2 || echo "Esperado: sin ICMP de PMTUD, el origen no aprende la MTU del camino."
 if [ -f /tmp/lab03-pmtud-icmp-drop.added ]; then
   sudo ip netns exec router iptables -D OUTPUT -p icmp --icmp-type fragmentation-needed -d 10.0.1.2 -j DROP 2>/dev/null || true
@@ -475,7 +488,7 @@ Para observar el mensaje ICMP, ejecuta en otra terminal antes de repetir el ping
 sudo ip netns exec router tcpdump -ni veth-rs -c 1 'icmp[0] = 3 and icmp[1] = 4'
 ```
 
-**Resultado esperado:** con ICMP permitido, el router informa la MTU 1200; al bloquear ese mensaje, el paquete grande deja de progresar y la aplicación puede experimentar un *black hole* de PMTUD. Los paquetes de 1172 bytes de datos siguen pasando. Sin el `ip route flush cache`, Cliente 1 conservaría la MTU 1200 ya aprendida (compruébalo con `ip route get 10.0.2.2`, que muestra `mtu 1200`) y fallaría de inmediato con `message too long` en lugar de perder los paquetes en silencio. La regla se elimina y el valor original de `ip_forward` se restaura dentro del namespace.
+**Resultado esperado:** con ICMP permitido, el router informa la MTU 1200; al bloquear ese mensaje, el paquete grande deja de progresar y la aplicación puede experimentar un *black hole* de PMTUD. Los paquetes de 1172 bytes de datos siguen pasando. La regla se elimina y el valor original de `ip_forward` se restaura dentro del namespace.
 
 ## Pruebas de comportamiento
 
@@ -504,7 +517,7 @@ sudo ip netns exec router tcpdump -ni veth-rs -c 1 'icmp[0] = 3 and icmp[1] = 4'
     Linux ignora por defecto los ping a broadcast (`net.ipv4.icmp_echo_ignore_broadcasts=1`), así que no se ven respuestas. Para que los demás clientes contesten, ejecuta antes en cada uno: `ip netns exec clienteN sysctl -w net.ipv4.icmp_echo_ignore_broadcasts=0`.
 
 2.  Capturar en el switch para ver cómo se reenvía la trama de broadcast.
-3.  **Interpretación:** el broadcast se replica por todos los puertos del bridge, que aquí forman un único dominio de difusión (todavía no hay VLAN), excepto el puerto de entrada. Este comportamiento permite que los equipos del dominio reciban mensajes de difusión como ARP; en el Laboratorio 05 las VLAN dividirán ese dominio.
+3.  **Interpretación:** el broadcast se replica por todos los puertos que pertenecen a la misma VLAN, excepto el puerto de entrada. Este comportamiento permite que los equipos del dominio reciban mensajes de difusión como ARP; la VLAN limita el alcance de esa difusión.
 
 ### Prueba 3: Impacto de la MTU en el rendimiento
 
@@ -514,6 +527,7 @@ La prueba se realiza entre `cliente1` y `cliente3`, que comparten el mismo domin
 
     ```bash
     (
+    # Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
     if [ -e /tmp/lab03-iperf3.pid ]; then echo "Existe /tmp/lab03-iperf3.pid; ejecuta la limpieza de Lab03."; exit 1; fi
     ip netns exec cliente3 iperf3 -s -D -I /tmp/lab03-iperf3.pid
     for n in 1 2 3 4 5; do ip netns exec cliente1 iperf3 -c 10.0.1.4 -P 1 -t 10 -O 2; done
@@ -524,6 +538,7 @@ La prueba se realiza entre `cliente1` y `cliente3`, que comparten el mismo domin
 
     ```bash
     (
+    # Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
     MTU_FILE=/tmp/lab03-mtu.before
     if [ -e "$MTU_FILE" ]; then echo "Existe $MTU_FILE; restaura la MTU antes de medir."; exit 1; fi
     : > "$MTU_FILE"
@@ -617,6 +632,9 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
   rm -f /tmp/lab03-iperf3.pid /tmp/lab03-mtu.before
+  for ns in cliente3 cliente4; do
+    if [ "$(cat "/etc/netns/$ns/resolv.conf" 2>/dev/null)" = "nameserver 8.8.8.8" ]; then rm -rf "/etc/netns/$ns"; fi
+  done
   for f in /sys/class/net/*/ifalias; do
     [ -r "$f" ] || continue
     [ "$(cat "$f")" = networking-lab-lab-03 ] || continue
@@ -643,7 +661,9 @@ Un switch aprende observando la **MAC de origen** de cada trama recibida; no apr
 Antes de ejecutar, conviene anotar qué puertos deberían recibir cada trama. Después se ejecuta:
 
 ```bash
-sudo ip netns exec switch bridge fdb flush dev br0 dynamic   # vacía las entradas dinámicas de todos los puertos
+for dev in veth-s1 veth-s2 veth-s3 veth-s4 veth-sr; do
+  sudo ip netns exec switch bridge fdb flush dev "$dev" dynamic
+ done
 sudo ip netns exec switch bridge fdb show br br0
 sudo ip netns exec cliente1 ping -c 1 10.0.1.3
 sudo ip netns exec switch bridge fdb show br br0

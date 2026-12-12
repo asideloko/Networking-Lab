@@ -129,6 +129,8 @@ sudo apt-get install -y dnsmasq-base isc-dhcp-client dnsutils netcat-openbsd con
 ### Paso 2: Crear namespaces para servicios
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for ns in servidorDNS servidorDHCP clienteDHCP; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
     echo "El namespace $ns ya existe: ejecuta la limpieza del laboratorio 07 antes de repetirlo"
@@ -150,6 +152,7 @@ sudo ip netns add servidorDHCP
 sudo ip netns exec servidorDHCP ip link set lo alias networking-lab-owned
 sudo ip netns add clienteDHCP
 sudo ip netns exec clienteDHCP ip link set lo alias networking-lab-owned
+)
 ```
 
 ### Paso 3: Convertir la LAN de la sede en un switch (bridge) y conectar los servicios
@@ -157,6 +160,8 @@ sudo ip netns exec clienteDHCP ip link set lo alias networking-lab-owned
 Hasta ahora `veth-r1c` era el único equipo de la LAN `10.0.0.0/24`. Para que el cliente, los servidores DNS/DHCP y el router compartan **el mismo segmento** se necesita un switch: se crean un bridge `br-lan` en R1 y le pasamos la IP del router.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 # Bridge de la LAN de la sede dentro de R1: no reutilizar uno preexistente.
 if sudo ip netns exec R1 ip link show br-lan >/dev/null 2>&1; then
   echo "R1/br-lan ya existe; no se modifica una interfaz preexistente."
@@ -168,6 +173,7 @@ sudo ip netns exec R1 ip link set br-lan up
 sudo ip netns exec R1 ip addr del 10.0.0.1/24 dev veth-r1c
 sudo ip netns exec R1 ip link set veth-r1c master br-lan
 sudo ip netns exec R1 ip addr add 10.0.0.1/24 dev br-lan
+)
 ```
 
 Ahora conectamos cada servicio con un par veth cuyo extremo en R1 se une al bridge:
@@ -231,11 +237,17 @@ Se comprueba que el segmento es único: `sudo ip netns exec servidorDNS ping -c 
 R1 será la única puerta de salida de la sede **y** de las sucursales. Su interfaz WAN se conecta al host (que hace de "Internet"):
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 # Interfaz WAN de R1
 if [ -e /sys/class/net/veth-host ]; then
   echo "veth-host ya existe; comprueba la propiedad y ejecuta la reversión anterior."
   exit 1
 fi
+# Interfaz real de salida del host (eth0, enp0s3, wlan0, tun0…): se detecta antes de crear nada.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida (ip route get 8.8.8.8). Revisa la ruta por defecto del host."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
 sudo ip link add veth-wan type veth peer name veth-host
 sudo ip link set veth-wan alias networking-lab-lab-07
 sudo ip link set veth-host alias networking-lab-lab-07
@@ -252,7 +264,7 @@ sudo ip netns exec R1 sysctl -n net.ipv4.ip_forward > /tmp/lab07/R1-ip_forward.b
 # R1: reenvío, ruta por defecto hacia el host y NAT para todo lo que sale por la WAN.
 sudo ip netns exec R1 sysctl -w net.ipv4.ip_forward=1
 sudo ip netns exec R1 ip route replace default via 192.168.100.2
-if ! sudo ip netns exec R1 iptables -t nat -C POSTROUTING -o veth-wan -j MASQUERADE; then
+if ! sudo ip netns exec R1 iptables -t nat -C POSTROUTING -o veth-wan -j MASQUERADE 2>/dev/null; then
   sudo ip netns exec R1 iptables -t nat -A POSTROUTING -o veth-wan -j MASQUERADE && touch /tmp/lab07/R1-nat.added
 fi
 
@@ -260,20 +272,22 @@ fi
 sudo ip netns exec R2 ip route replace default via 192.168.1.1
 sudo ip netns exec R3 ip route replace default via 192.168.2.1
 
-# El host reenvía y traduce hacia la red real (cambia eth0 por tu interfaz de salida)
+# El host reenvía y traduce hacia la red real; la interfaz se guarda para que la reversión use la misma
+echo "$WAN_IF" > /tmp/lab07-wan_if
 if [ ! -e /tmp/lab07-ip_forward.orig ]; then
   sudo sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab07-ip_forward.orig >/dev/null
 fi
 sudo sysctl -w net.ipv4.ip_forward=1
-if ! sudo iptables -C FORWARD -i veth-host -o eth0 -s 192.168.100.0/24 -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i veth-host -o eth0 -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab07-forward-out.added
+if ! sudo iptables -C FORWARD -i veth-host -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i veth-host -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab07-forward-out.added
 fi
-if ! sudo iptables -C FORWARD -i eth0 -o veth-host -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i eth0 -o veth-host -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab07-forward-in.added
+if ! sudo iptables -C FORWARD -i "$WAN_IF" -o veth-host -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i "$WAN_IF" -o veth-host -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab07-forward-in.added
 fi
-if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE; then
-  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab07-host-nat.added
+if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab07-host-nat.added
 fi
+)
 ```
 
 Conviene distinguir dos términos: **NAT** (traducción de direcciones) cambia la IP de origen o destino; **PAT** (traducción de direcciones y puertos; en Linux se logra con `MASQUERADE` o `SNAT`, que reasignan el puerto de origen cuando hay colisión) permite que **múltiples conexiones privadas compartan una dirección de salida** (`192.168.100.1`), diferenciándolas por la información de transporte (puerto de origen TCP/UDP o identificador ICMP). La tabla `conntrack` recuerda qué conexión corresponde a cada traducción.
@@ -348,6 +362,8 @@ Ambos servidores usan rangos y funciones distintas: no hay dos servidores DHCP c
 `dhclient` reescribe `/etc/resolv.conf`. Para que no toque el de el equipo, se asigna al namespace su propio `resolv.conf` (`ip netns exec` lo monta automáticamente desde `/etc/netns/<nombre>/`):
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ -L /etc/netns/clienteDHCP/resolv.conf ]; then
   echo "/etc/netns/clienteDHCP/resolv.conf es un enlace simbólico; se aborta para no escribir fuera del directorio de namespace."
   exit 1
@@ -370,6 +386,7 @@ sudo ip netns exec clienteDHCP dhclient -v -pf /tmp/lab07/dhclient.pid -lf /tmp/
 sudo ip netns exec clienteDHCP ip addr show dev veth-dhcpcl
 sudo ip netns exec clienteDHCP ip route show
 sudo ip netns exec clienteDHCP cat /etc/resolv.conf
+)
 ```
 
 **Resultado esperado:** una dirección en `10.0.0.100-200`, una ruta por defecto vía `10.0.0.1` y `nameserver 10.0.0.5`.
@@ -657,9 +674,17 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
   fi
 
   # Revertir cambios del host únicamente si sus marcadores prueban que fueron añadidos aquí.
-  if [ -f /tmp/lab07-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab07-host-nat.added; fi
-  if [ -f /tmp/lab07-forward-out.added ]; then sudo iptables -D FORWARD -i veth-host -o eth0 -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab07-forward-out.added; fi
-  if [ -f /tmp/lab07-forward-in.added ]; then sudo iptables -D FORWARD -i eth0 -o veth-host -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab07-forward-in.added; fi
+  # Se retiran con la interfaz que se guardó al crear las reglas.
+  WAN_IF=$(cat /tmp/lab07-wan_if 2>/dev/null)
+  if [ -z "$WAN_IF" ] && { [ -f /tmp/lab07-host-nat.added ] || [ -f /tmp/lab07-forward-out.added ] || [ -f /tmp/lab07-forward-in.added ]; }; then
+    echo "No se encontró /tmp/lab07-wan_if: revisa y retira a mano las reglas de Lab07 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+  fi
+  if [ -n "$WAN_IF" ]; then
+    if [ -f /tmp/lab07-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab07-host-nat.added; fi
+    if [ -f /tmp/lab07-forward-out.added ]; then sudo iptables -D FORWARD -i veth-host -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab07-forward-out.added; fi
+    if [ -f /tmp/lab07-forward-in.added ]; then sudo iptables -D FORWARD -i "$WAN_IF" -o veth-host -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab07-forward-in.added; fi
+    rm -f /tmp/lab07-wan_if
+  fi
   if [ -f /tmp/lab07-ip_forward.orig ]; then sudo sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab07-ip_forward.orig)"; rm -f /tmp/lab07-ip_forward.orig; fi
 
   if [ "$(cat /sys/class/net/veth-host/ifalias 2>/dev/null)" = networking-lab-lab-07 ]; then sudo ip link del veth-host; fi

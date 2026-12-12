@@ -83,6 +83,8 @@ Queda una topología de tres routers PE y tres P con tres LAN remotas, direccion
 Este paso solo puede retirar recursos de Lab10. No elimina namespaces, interfaces ni bridges de otros laboratorios; en particular, **`br-wan` pertenece al laboratorio 08 y se conserva**. Si siguen activos recursos de otra práctica, ejecuta la limpieza de esa práctica.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 VETH_WAN_CVPN_OWNED=0
 if [ "$(cat /sys/class/net/veth-wan-cvpn/ifalias 2>/dev/null)" = networking-lab-lab-09 ]; then VETH_WAN_CVPN_OWNED=1; fi
 if [ "$VETH_WAN_CVPN_OWNED" = 1 ]; then
@@ -109,6 +111,7 @@ for f in /sys/class/net/*/ifalias; do
   dev=${f%/ifalias}; dev=${dev##*/}
   sudo ip link del "$dev" 2>/dev/null || true
 done
+)
 ```
 
 Si no existen recursos propios de Lab10, el bloque no modifica nada.

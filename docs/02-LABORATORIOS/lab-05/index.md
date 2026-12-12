@@ -80,19 +80,21 @@ Queda un switch con VLAN 10, 20 y 30 (`10.0.10.0/24`, `10.0.20.0/24` y `10.0.30.
 Este paso solo limpia una ejecución anterior de Lab05. No elimina interfaces ni namespaces de otros laboratorios; ejecuta primero la reversión de la práctica propietaria.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 NS_LAB="ventas1 ventas2 ventas3 it1 it2 it3 admin1 admin2 router switch"
 IF_LAB="veth-host"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
 done)
 for ns in $EXISTENTES; do
-  if [ "$(sudo ip netns exec "$ns" cat /sys/class/net/lo/ifalias 2>/dev/null)" != networking-lab-lab-05 ]; then echo "Se aborta: $ns no tiene marca de propiedad."; exit 1; fi
+  if [ "$(sudo ip netns exec "$ns" cat /sys/class/net/lo/ifalias 2>/dev/null)" != networking-lab-lab-05 ]; then echo "Se aborta: $ns no tiene la marca de Lab05 (si viene de otro laboratorio, ejecuta primero su reversión)."; exit 1; fi
   PIDS=$(sudo ip netns pids "$ns" 2>/dev/null || true)
   if [ -n "$PIDS" ]; then echo "$ns tiene procesos activos ($PIDS); ejecuta la limpieza antes de repetir Lab05."; exit 1; fi
 done
 IF_EXISTENTES=$(ip -o link show | awk -F': ' '{print $2}' | cut -d@ -f1 | grep -Fx "$IF_LAB" || true)
 for dev in $IF_EXISTENTES; do
-  if [ "$(cat /sys/class/net/$dev/ifalias 2>/dev/null)" != networking-lab-lab-05 ]; then echo "Se aborta: $dev no tiene la marca exacta de Lab05."; exit 1; fi
+  if [ "$(cat /sys/class/net/$dev/ifalias 2>/dev/null)" != networking-lab-lab-05 ]; then echo "Se aborta: $dev no tiene la marca exacta de Lab05 (si viene de otro laboratorio, ejecuta primero su reversión)."; exit 1; fi
 done
 for f in /tmp/lab05-host-nat.added /tmp/lab05-forward-out.added /tmp/lab05-forward-in.added /tmp/lab05-ip_forward.orig; do
   if [ -e "$f" ]; then echo "Existe el marcador $f; ejecuta la reversión completa antes de repetir Lab05."; exit 1; fi
@@ -104,6 +106,7 @@ if [ -n "$EXISTENTES$IF_EXISTENTES" ]; then
   for ns in $EXISTENTES; do sudo ip netns del "$ns"; done
   for dev in $IF_EXISTENTES; do sudo ip link del "$dev"; done
 fi
+)
 ```
 
 ### Paso 2: Crear namespaces
@@ -309,10 +312,16 @@ Cada subinterfaz recibe solo las tramas etiquetadas con su VLAN y se convierte e
     Este paso crea `veth-host` en el equipo real, activa `net.ipv4.ip_forward` y añade una regla `MASQUERADE` en el host. El bloque guarda el valor original de `ip_forward` y se registra si añadió la regla NAT; la reversión está en la sección «Revertir los cambios del host».
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
+# Interfaz real de salida del host (eth0, enp0s3, wlan0, tun0…): se detecta antes de crear nada.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida (ip route get 8.8.8.8). Revisa la ruta por defecto del host."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
+
 ip link add veth-host type veth peer name veth-wan
 ip link set veth-host alias networking-lab-lab-05
 ip link set veth-wan alias networking-lab-lab-05
-ip link set veth-host alias networking-lab-lab-05
 ip link set veth-wan netns router
 ip netns exec router ip addr add 192.168.1.2/24 dev veth-wan
 ip netns exec router ip link set veth-wan up
@@ -337,22 +346,24 @@ ip netns exec router iptables -A FORWARD -i veth-rs.30 -o veth-rs.20 -p icmp -j 
 ip netns exec router iptables -A FORWARD -i veth-rs.30 -o veth-rs.10 -p tcp --dport 22 -j ACCEPT
 ip netns exec router iptables -A FORWARD -i veth-rs.30 -o veth-rs.20 -p tcp --dport 22 -j ACCEPT
 
-# El host reenvía y traduce hacia la red real (cambia eth0 por tu interfaz de salida)
+# El host reenvía y traduce hacia la red real; la interfaz se guarda para que la reversión use la misma
+echo "$WAN_IF" > /tmp/lab05-wan_if
 if [ ! -e /tmp/lab05-ip_forward.orig ]; then
   sysctl -n net.ipv4.ip_forward > /tmp/lab05-ip_forward.orig
 fi
 sysctl -w net.ipv4.ip_forward=1
-if ! iptables -t nat -C POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE; then
-  iptables -t nat -A POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab05-host-nat.added
+if ! iptables -t nat -C POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  iptables -t nat -A POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab05-host-nat.added
 fi
 
 # Si el firewall del host tiene FORWARD en DROP, autoriza solo este enlace y el retorno establecido.
-if ! iptables -C FORWARD -i veth-host -o eth0 -s 192.168.1.0/24 -j ACCEPT; then
-  iptables -I FORWARD 1 -i veth-host -o eth0 -s 192.168.1.0/24 -j ACCEPT && touch /tmp/lab05-forward-out.added
+if ! iptables -C FORWARD -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT 2>/dev/null; then
+  iptables -I FORWARD 1 -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT && touch /tmp/lab05-forward-out.added
 fi
-if ! iptables -C FORWARD -i eth0 -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  iptables -I FORWARD 1 -i eth0 -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab05-forward-in.added
+if ! iptables -C FORWARD -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+  iptables -I FORWARD 1 -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab05-forward-in.added
 fi
+)
 ```
 
 El router traduce (NAT) todo lo que sale por `veth-wan`, así que el host solo ve la red `192.168.1.0/24` y **no necesita una ruta de retorno** hacia las VLAN.
@@ -360,6 +371,11 @@ El router traduce (NAT) todo lo que sale por `veth-wan`, así que el host solo v
 ### Paso 10: Verificar conectividad
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
+# Ventas 1 es un namespace nuevo y no tiene DNS propio: se le da un resolv.conf (solo si no tiene uno).
+[ -e /etc/netns/ventas1/resolv.conf ] || { sudo mkdir -p /etc/netns/ventas1; echo 'nameserver 8.8.8.8' | sudo tee /etc/netns/ventas1/resolv.conf >/dev/null; }
+
 # Misma VLAN
 ip netns exec ventas1 ping -c 4 10.0.10.3
 
@@ -380,6 +396,7 @@ ip netns exec ventas1 curl -I --connect-timeout 5 https://example.com || echo "H
 
 # Gestión (VLAN 99): router ↔ switch
 ip netns exec router ping -c 2 10.0.99.2
+)
 ```
 
 **Resultado esperado:** la misma VLAN conserva conectividad; Ventas no alcanza IT porque el router aplica `FORWARD DROP`; Administración sí puede enviar ICMP a IT por una regla explícita. La prueba de Internet no es determinista: el host, el proveedor o el destino pueden filtrar ICMP. No debe usarse un ping externo como único criterio de conectividad.
@@ -397,7 +414,7 @@ ip netns exec switch bridge vlan show
 ```bash
 ip netns exec switch bridge vlan del dev veth-sr vid 30
 ip netns exec admin1 ping -c 2 -W 1 10.0.30.1      # sin respuesta: la VLAN 30 ya no llega al router
-ip netns exec ventas1 ping -c 2 10.0.20.2          # las demás VLAN siguen funcionando
+ip netns exec ventas1 ping -c 2 10.0.10.1          # las demás VLAN siguen funcionando: el gateway de Ventas responde
 ip netns exec switch bridge vlan add dev veth-sr vid 30   # restaurar
 ```
 
@@ -454,6 +471,21 @@ ip netns exec switch tcpdump -i veth-sr -n -e -v
 
 En `bridge vlan show` se ve `veth-sv1` con `10 PVID Egress Untagged` (acceso VLAN 10) y `veth-sr` con las VLAN 10, 20, 30 y 99 **sin** PVID ni *Untagged* (trunk etiquetado). En la captura del trunk, `tcpdump -e` mostrará `vlan 10, p 0` (o 20, 30) en cada trama: es la etiqueta 802.1Q. Si no la ves, captura en `veth-rs` del lado del router; algunas versiones ocultan la etiqueta cuando el kernel la extrae como metadato.
 
+Para comprobar el aislamiento de *broadcast* que anuncia la introducción, Ventas 1 pregunta por la MAC de Ventas 2 (un ARP de difusión) mientras Ventas 3, de la misma VLAN, e IT 1, de otra, escuchan:
+
+```bash
+(
+ip netns exec ventas1 ip neigh flush dev veth-v1
+ip netns exec ventas3 timeout 4 tcpdump -ni veth-v3 -c 1 arp 2>&1 | grep -E "ARP|captured" | sed 's/^/Ventas 3: /' &
+ip netns exec it1 timeout 4 tcpdump -ni veth-i1 -c 1 arp 2>&1 | grep -E "ARP|captured" | sed 's/^/IT 1:     /' &
+sleep 1
+ip netns exec ventas1 ping -c 1 -W 1 10.0.10.3 >/dev/null
+wait
+)
+```
+
+**Resultado esperado:** Ventas 3 recibe la petición ARP (`who-has 10.0.10.3`); IT 1 no recibe nada: tras el tiempo límite `tcpdump` informa `0 packets captured`. El broadcast de la VLAN 10 no cruza a la VLAN 20.
+
 ## Revertir los cambios del host
 
 ```bash
@@ -471,9 +503,18 @@ if [ "$NS_LEFT" = 0 ]; then
   for ns in router switch ventas1 ventas2 ventas3 it1 it2 it3 admin1 admin2; do
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
-  if [ -f /tmp/lab05-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab05-host-nat.added; fi
-  if [ -f /tmp/lab05-forward-out.added ]; then iptables -D FORWARD -i veth-host -o eth0 -s 192.168.1.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab05-forward-out.added; fi
-  if [ -f /tmp/lab05-forward-in.added ]; then iptables -D FORWARD -i eth0 -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab05-forward-in.added; fi
+  if [ "$(cat /etc/netns/ventas1/resolv.conf 2>/dev/null)" = "nameserver 8.8.8.8" ]; then rm -rf /etc/netns/ventas1; fi
+  # Reglas del host: se retiran con la interfaz que se guardó al crearlas.
+  WAN_IF=$(cat /tmp/lab05-wan_if 2>/dev/null)
+  if [ -z "$WAN_IF" ] && { [ -f /tmp/lab05-host-nat.added ] || [ -f /tmp/lab05-forward-out.added ] || [ -f /tmp/lab05-forward-in.added ]; }; then
+    echo "No se encontró /tmp/lab05-wan_if: revisa y retira a mano las reglas de Lab05 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+  fi
+  if [ -n "$WAN_IF" ]; then
+    if [ -f /tmp/lab05-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab05-host-nat.added; fi
+    if [ -f /tmp/lab05-forward-out.added ]; then iptables -D FORWARD -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab05-forward-out.added; fi
+    if [ -f /tmp/lab05-forward-in.added ]; then iptables -D FORWARD -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab05-forward-in.added; fi
+    rm -f /tmp/lab05-wan_if
+  fi
   if [ -f /tmp/lab05-ip_forward.orig ]; then sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab05-ip_forward.orig)"; rm -f /tmp/lab05-ip_forward.orig; fi
   if [ "$(cat /sys/class/net/veth-host/ifalias 2>/dev/null)" = networking-lab-lab-05 ]; then ip link del veth-host; fi
   for f in /sys/class/net/*/ifalias; do
@@ -496,9 +537,10 @@ La VLAN nativa en equipos reales puede permitir tramas sin etiqueta en un trunk.
 ### Captura comparativa
 
 ```bash
-sudo ip netns exec cliente1 tcpdump -eni veth-c1 'arp or icmp'
-sudo ip netns exec switch tcpdump -eni veth-s1 'vlan or arp or icmp'
-sudo ip netns exec router tcpdump -eni any 'vlan or arp or icmp'
+# Una terminal por captura; el ping se lanza en una cuarta: ip netns exec admin1 ping -c 2 10.0.20.2
+sudo ip netns exec admin1 tcpdump -eni veth-a1 'arp or icmp'
+sudo ip netns exec switch tcpdump -eni veth-sr 'vlan or arp or icmp'
+sudo ip netns exec router tcpdump -eni veth-rs 'vlan or arp or icmp'
 ```
 
 Se ejecuta un ping entre VLAN permitidas y se compara dónde aparece el encabezado 802.1Q. La captura depende del punto de observación y de offloads; si la etiqueta no aparece donde se espera, se contrasta `bridge vlan show`, `ip -d link show` y la captura en ambos extremos antes de declarar un fallo.
@@ -523,7 +565,7 @@ No debe dejarse reglas temporales ni cambios de PVID al terminar; restaura la co
 ```bash
 ip netns exec switch bridge vlan del dev veth-sr vid 30
 ip netns exec admin1 ping -c 2 -W 1 10.0.30.1
-ip netns exec ventas1 ping -c 2 10.0.20.2
+ip netns exec ventas1 ping -c 2 10.0.10.1
 ip netns exec switch bridge vlan add dev veth-sr vid 30
 ```
 

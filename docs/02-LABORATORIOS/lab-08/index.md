@@ -104,6 +104,8 @@ sudo ip netns exec clienteDHCP ping -c 2 10.0.1.10
 Si el cliente perdió su concesión DHCP, se renueva con `sudo ip netns exec clienteDHCP dhclient -pf /tmp/lab07/dhclient.pid -lf /tmp/lab07/dhclient.leases veth-dhcpcl`. Se comprueba que no existan namespaces de una ejecución anterior del laboratorio 08:
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for ns in firewall servidorWeb servidorDNS_PUB servidorInterno; do
   if sudo ip netns list | awk '{print $1}' | grep -qx "$ns"; then
     echo "El namespace $ns ya existe: ejecuta la limpieza del laboratorio 08 antes de repetirlo"
@@ -111,6 +113,7 @@ for ns in firewall servidorWeb servidorDNS_PUB servidorInterno; do
   fi
 done
 sudo apt-get install -y openssh-server openssh-client openssl conntrack
+)
 ```
 
 ### Paso 2: El firewall pasa a ser la única salida
@@ -118,6 +121,8 @@ sudo apt-get install -y openssh-server openssh-client openssl conntrack
 Hasta ahora R1 tenía su propia salida a Internet. Con un firewall perimetral, **toda la salida debe pasar por él**. Se elimina la WAN de R1 (al borrar `veth-wan` desaparece también `veth-host` del host, junto con la ruta por defecto de R1 y su IP `192.168.100.2`):
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ -e /tmp/lab08 ]; then
   if [ -f /tmp/lab08/.networking-lab-lab-08 ]; then echo "Existe una ejecución anterior del laboratorio 08; ejecuta su limpieza.";
   else echo "/tmp/lab08 existe sin marca de propiedad; no se modifica."; fi
@@ -130,12 +135,13 @@ fi
 mkdir -p /tmp/lab08
 touch /tmp/lab08/.networking-lab-lab-08
 sudo ip netns exec R1 ip route show default > /tmp/lab08/R1-default.before
-if [ -f /tmp/lab07/R1-nat.added ] && sudo ip netns exec R1 iptables -t nat -C POSTROUTING -o veth-wan -j MASQUERADE; then
+if [ -f /tmp/lab07/R1-nat.added ] && sudo ip netns exec R1 iptables -t nat -C POSTROUTING -o veth-wan -j MASQUERADE 2>/dev/null; then
   sudo ip netns exec R1 iptables -t nat -D POSTROUTING -o veth-wan -j MASQUERADE
   touch /tmp/lab08/R1-nat-removed.added
 fi
 sudo ip netns exec R1 ip link del veth-wan
 touch /tmp/lab08/r1-wan-removed.added
+)
 ```
 
 ### Paso 3: Crear namespaces para firewall y DMZ
@@ -161,6 +167,8 @@ sudo ip netns exec servidorInterno ip link set lo alias networking-lab-lab-08
 El host hace de "Internet". Su lado de la WAN será un bridge (`br-wan`) para poder conectar más equipos "externos" en el Laboratorio 09:
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 # ⚠ CAMBIOS EN EL HOST (no en un namespace): bridge, IP, ip_forward y NAT.
 #   Anota antes `sysctl net.ipv4.ip_forward`; reversión al final del laboratorio.
 # Bridge del lado Internet (en el host). No reutilizar nombres preexistentes.
@@ -168,6 +176,10 @@ if [ -e /sys/class/net/br-wan ] || [ -e /sys/class/net/veth-wan-fw ]; then
   echo "br-wan o veth-wan-fw ya existe; ejecuta la reversión del lab08 y verifica su propiedad antes de continuar."
   exit 1
 fi
+# Interfaz real de salida del host (eth0, enp0s3, wlan0, tun0…): se detecta antes de crear nada.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida (ip route get 8.8.8.8). Revisa la ruta por defecto del host."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
 sudo ip link add br-wan type bridge
 sudo ip link set br-wan up
 sudo ip addr add 192.168.100.2/24 dev br-wan
@@ -184,22 +196,24 @@ sudo ip link set veth-wan-fw master br-wan
 sudo ip link set veth-wan-fw up
 sudo ip netns exec firewall ip route add default via 192.168.100.2
 
-# El host reenvía y traduce hacia la red real (cambia eth0 por tu interfaz de salida).
+# El host reenvía y traduce hacia la red real; la interfaz se guarda para que la reversión use la misma.
 # El valor original de ip_forward y la creación de la regla NAT quedan registrados para revertirlos.
+echo "$WAN_IF" > /tmp/lab08-wan_if
 if [ ! -e /tmp/lab08-ip_forward.orig ]; then
   sudo sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab08-ip_forward.orig >/dev/null
 fi
 sudo sysctl -w net.ipv4.ip_forward=1
-if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE; then
-  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab08-host-nat.added
+if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab08-host-nat.added
 fi
 # El host también filtra FORWARD. Autoriza solo la WAN de este laboratorio y el retorno establecido.
-if ! sudo iptables -C FORWARD -i br-wan -o eth0 -s 192.168.100.0/24 -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i br-wan -o eth0 -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab08-forward-out.added
+if ! sudo iptables -C FORWARD -i br-wan -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i br-wan -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab08-forward-out.added
 fi
-if ! sudo iptables -C FORWARD -i eth0 -o br-wan -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i eth0 -o br-wan -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab08-forward-in.added
+if ! sudo iptables -C FORWARD -i "$WAN_IF" -o br-wan -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i "$WAN_IF" -o br-wan -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab08-forward-in.added
 fi
+)
 ```
 
 ### Paso 5: Crear la DMZ (un único segmento con los dos servidores)
@@ -515,7 +529,8 @@ sudo ip netns exec servidorWeb /usr/sbin/sshd -f /tmp/lab08/sshd_config
 # Obtener la clave pública correspondiente a la clave privada del servidor.
 ssh-keygen -y -f /tmp/lab08/host_key > /tmp/lab08/host_key.pub
 # Registrar la clave esperada del laboratorio (huella verificable con ssh-keygen -lf).
-awk '{print "[10.0.99.10]:22 " $1 " " $2}' /tmp/lab08/host_key.pub > /tmp/lab08/known_hosts
+# En el puerto 22 el nombre va sin corchetes: la forma [host]:puerto solo se usa con puertos distintos de 22.
+awk '{print "10.0.99.10 " $1 " " $2}' /tmp/lab08/host_key.pub > /tmp/lab08/known_hosts
 ssh-keygen -lf /tmp/lab08/host_key.pub
 
 # Conectar validando estrictamente la identidad del servidor.
@@ -745,9 +760,17 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
     # Restaurar rutas host, NAT, FORWARD, ip_forward y nf_log_all_netns.
     if [ -f /tmp/lab08/host-route-dmz.added ]; then sudo ip route del 10.0.99.0/24 via 192.168.100.1 2>/dev/null || true; fi
     if [ -f /tmp/lab08/host-route-lan.added ]; then sudo ip route del 10.0.0.0/22 via 192.168.100.1 2>/dev/null || true; fi
-    if [ -f /tmp/lab08-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab08-host-nat.added; fi
-    if [ -f /tmp/lab08-forward-out.added ]; then sudo iptables -D FORWARD -i br-wan -o eth0 -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab08-forward-out.added; fi
-    if [ -f /tmp/lab08-forward-in.added ]; then sudo iptables -D FORWARD -i eth0 -o br-wan -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab08-forward-in.added; fi
+    # Se retiran con la interfaz que se guardó al crear las reglas.
+    WAN_IF=$(cat /tmp/lab08-wan_if 2>/dev/null)
+    if [ -z "$WAN_IF" ] && { [ -f /tmp/lab08-host-nat.added ] || [ -f /tmp/lab08-forward-out.added ] || [ -f /tmp/lab08-forward-in.added ]; }; then
+      echo "No se encontró /tmp/lab08-wan_if: revisa y retira a mano las reglas de Lab08 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+    fi
+    if [ -n "$WAN_IF" ]; then
+      if [ -f /tmp/lab08-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab08-host-nat.added; fi
+      if [ -f /tmp/lab08-forward-out.added ]; then sudo iptables -D FORWARD -i br-wan -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab08-forward-out.added; fi
+      if [ -f /tmp/lab08-forward-in.added ]; then sudo iptables -D FORWARD -i "$WAN_IF" -o br-wan -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab08-forward-in.added; fi
+      rm -f /tmp/lab08-wan_if
+    fi
     if [ -f /tmp/lab08-ip_forward.orig ]; then sudo sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab08-ip_forward.orig)"; rm -f /tmp/lab08-ip_forward.orig; fi
     if [ -f /tmp/lab08-nf_log_all_netns.orig ]; then sudo sysctl -w net.netfilter.nf_log_all_netns="$(cat /tmp/lab08-nf_log_all_netns.orig)"; rm -f /tmp/lab08-nf_log_all_netns.orig; fi
     if [ -f /tmp/lab08/run-sshd-dir.created ]; then sudo rmdir /run/sshd 2>/dev/null || true; fi
