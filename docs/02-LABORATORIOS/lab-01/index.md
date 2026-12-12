@@ -70,7 +70,7 @@ La construcción utiliza seis términos que se repiten a lo largo de la colecci�
 -   Linux (Debian/Ubuntu recomendado) con `root` o `CAP_NET_ADMIN` y `CAP_NET_RAW`; el kernel debe permitir *network namespaces*, bridges y `veth`.
 -   Android/Termux permite consultar la documentación, pero no es un entorno compatible garantizado para ejecutar estas prácticas: el sandbox de Android normalmente no concede las capacidades de red necesarias. Se usa una VM o PC Linux.
 -   Comandos: `ip`, `ping`, `tcpdump` (`nslookup` y `curl` se usarán a partir del laboratorio 02).
--   Paquetes que se usan a lo largo de la serie (instálalos una vez): `sudo apt install tcpdump traceroute iperf3 dnsutils curl ethtool conntrack`.
+-   Paquetes que se usan a lo largo de la serie (instálalos una vez): `sudo apt install iproute2 iptables tcpdump traceroute iperf3 bind9-dnsutils curl ethtool conntrack netcat-openbsd`.
 -   Editor de texto para scripts (opcional).
 
 ## Topología
@@ -111,7 +111,7 @@ La configuración requiere permisos de root:
 sudo -i
 ```
 
-En los laboratorios 01 a 05 la mayoría de los comandos se muestran sin `sudo` porque se asume esta sesión de root; los bloques de «Profundización» y desde el laboratorio 06 incluyen `sudo` explícito (en una sesión de root funciona igual). Si trabajas con un usuario normal, antepón `sudo` a cada orden en todos los laboratorios.
+En los laboratorios 01 a 05 los comandos se muestran sin `sudo` porque se asume esta sesión de root; desde el laboratorio 06 aparece `sudo` explícito. Si trabajas con un usuario normal, antepón `sudo` a cada orden en todos los laboratorios.
 
 ### Paso 2: Crear los namespaces
 
@@ -354,7 +354,7 @@ Todo lo que está conectado al mismo bridge pertenece al mismo **dominio de broa
 
 ## Limpieza del laboratorio
 
-Esta limpieza elimina únicamente los tres *namespaces* creados en esta práctica. Si se continúa con los laboratorios 02 y 03, no debe ejecutarse todavía: esos laboratorios reutilizan esta topología. Si ya ejecutaste el laboratorio 02 o el 03, utiliza primero las secciones de reversión de esas prácticas para retirar también los cambios que hicieron en el host.
+Esta limpieza elimina únicamente los *namespaces* creados en esta práctica (`cliente1`, `cliente2`, `router` y, si hiciste el experimento, `observador`). Si se continúa con los laboratorios 02 y 03, no debe ejecutarse todavía: esos laboratorios reutilizan esta topología. Si ya ejecutaste el laboratorio 02 o el 03, utiliza primero las secciones de reversión de esas prácticas para retirar también los cambios que hicieron en el host.
 
 ```bash
 # Eliminar solo namespaces propios que ya no contienen procesos.
@@ -379,7 +379,7 @@ for f in /sys/class/net/*/ifalias; do
 done
 ```
 
-**Comprobación:** `ip netns list` no debe mostrar `cliente1`, `cliente2` ni `router`; `ip -br link` no debe mostrar los extremos veth de esta práctica.
+**Comprobación:** `ip netns list` no debe mostrar `cliente1`, `cliente2`, `router` ni `observador`; `ip -br link` no debe mostrar los extremos veth de esta práctica.
 
 ## Profundización: reconstruir un paquete de extremo a extremo
 
@@ -444,6 +444,7 @@ Para distinguir el flooding de ARP broadcast del *unknown-unicast flooding*, se 
 
 ```bash
 (
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if sudo ip netns list | awk '{print $1}' | grep -Fxq observador; then echo "observador ya existe; ejecuta la limpieza antes de repetir."; exit 1; fi
 if sudo ip link show veth-obs >/dev/null 2>&1; then echo "veth-obs ya existe; no se modifica."; exit 1; fi
 sudo ip netns add observador
@@ -459,8 +460,7 @@ sudo ip netns exec observador ip link set veth-obs-ns up
 MAC_C2=$(sudo ip netns exec cliente2 cat /sys/class/net/veth-c2/address)
 sudo ip netns exec cliente1 ip neigh replace 10.0.1.3 lladdr "$MAC_C2" nud permanent dev veth-c1
 if ! sudo ip netns exec router bridge fdb flush dev br0 dynamic; then
-  echo "Tu combinación de iproute2/kernel no admite `bridge fdb flush dev br0 dynamic`; elimina solo la entrada dinámica de MAC destino o espera el ageing_time del bridge."
-  MAC_C2=$(sudo ip netns exec cliente2 cat /sys/class/net/veth-c2/address)
+  echo "Tu combinación de iproute2/kernel no admite bridge fdb flush; se elimina solo la entrada dinámica de la MAC destino."
   sudo ip netns exec router bridge fdb del "$MAC_C2" dev veth-r2 master 2>/dev/null || true
 fi
 sudo ip netns exec router bridge fdb show br br0
@@ -488,7 +488,7 @@ Al terminar, se retiran la entrada permanente y el puerto temporal:
 ```bash
 sudo ip netns exec cliente1 ip neigh del 10.0.1.3 dev veth-c1 2>/dev/null || true
 PIDS=$(sudo ip netns pids observador 2>/dev/null || true)
-if [ -z "$PIDS" ] && [ "$(sudo ip netns exec observador cat /sys/class/net/lo/ifalias 2>/dev/null)" = networking-lab-lab-01 ]; then sudo ip netns del observador
+if [ -z "$PIDS" ] && [ "$(sudo ip netns exec observador cat /sys/class/net/lo/ifalias 2>/dev/null)" = networking-lab-owned ]; then sudo ip netns del observador
 else echo "Se conserva observador: tiene procesos activos o no pertenece a Lab01."; fi
 ```
 

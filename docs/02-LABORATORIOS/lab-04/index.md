@@ -88,8 +88,8 @@ Los prefijos no se eligen por intuición. Para cada subred:
 
 1. Cuenta los hosts requeridos, incluidos gateway, servidores e interfaces de infraestructura.
 2. Ordena los requerimientos de mayor a menor para evitar fragmentar el espacio.
-3. Se busca el menor número de bits de host \(h\) que cumpla \(2^{h}-2 \ge \text{hosts}\) (para subredes IPv4 convencionales; `/31` punto a punto es una excepción específica).
-4. Se calcula el prefijo \(/(32-h)\) y el tamaño del bloque \(2^{h}\) direcciones.
+3. Se busca el menor número de bits de host `h` que cumpla `2^h - 2 >= hosts` (para subredes IPv4 convencionales; `/31` punto a punto es una excepción específica).
+4. Se calcula el prefijo `/(32-h)` y el tamaño del bloque `2^h` direcciones.
 5. Alinea la siguiente dirección de red al múltiplo del tamaño de bloque, determina broadcast y rango usable, y se verifica que no haya solapamientos.
 
 La decisión de red local se obtiene con una operación AND bit a bit entre IP y máscara: `1 AND 1 = 1`; cualquier otro par produce `0`. Por ejemplo, `10.0.0.18 AND 255.255.255.248 = 10.0.0.16`, por lo que `10.0.0.18/29` pertenece a `10.0.0.16/29`. Si el destino AND máscara produce otra red, el host no hace ARP por el destino: consulta la tabla de rutas y resuelve por ARP la MAC del siguiente salto (normalmente el gateway).
@@ -102,7 +102,7 @@ Antes de calcular subredes conviene fijar cinco ideas:
 
 - Una **dirección IPv4** son 32 bits escritos como cuatro octetos, por ejemplo `10.0.0.18`.
 - La **máscara** (`255.255.255.248`) o el **prefijo CIDR** (`/29`) indica cuántos bits identifican la red; los restantes identifican al host. En `/29` hay 29 bits de red y 3 de host.
-- Con \(h\) bits de host, la subred tiene \(2^{h}\) direcciones. La primera es la **dirección de red** y la última la de **broadcast**, así que quedan \(2^{h}-2\) utilizables: en un `/29` hay 8 direcciones y 6 utilizables.
+- Con `h` bits de host, la subred tiene `2^h` direcciones. La primera es la **dirección de red** y la última la de **broadcast**, así que quedan `2^h − 2` utilizables: en un `/29` hay 8 direcciones y 6 utilizables.
 - Para decidir si un destino es local, el equipo aplica la máscara a la dirección (AND bit a bit) y compara con sus redes conectadas: si coincide, resuelve su MAC por ARP; si no, envía el paquete al *gateway*.
 - **VLSM** no es otra tecnología: consiste en repartir un bloque con prefijos de distinto tamaño según las necesidades de cada grupo.
 
@@ -130,15 +130,13 @@ ip netns list
 ip netns exec cliente1 ping -c 2 10.0.1.3
 ```
 
-!!! warning "Antes del Paso 2"
-    Esta comprobación es solo informativa: el Paso 2 **aborta** si quedan recursos de los laboratorios 02 o 03 (por ejemplo `veth-host`, que lleva la marca de otro laboratorio). Antes de continuar ejecuta la limpieza del Laboratorio 03 y la sección «Revertir los cambios del host» del Laboratorio 02.
-
 ### Paso 2: Preparar el entorno
 
 El bloque detecta los nombres que utiliza este laboratorio, muestra los recursos existentes y solicita confirmación antes de eliminarlos.
 
 ```bash
 (
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 # Inventario único de recursos administrados por este laboratorio.
 RECURSOS_LAB=(
   "ns:cliente1" "ns:cliente2" "ns:cliente3" "ns:cliente4" "ns:router" "ns:switch"
@@ -175,6 +173,9 @@ for dev in $IF_EXISTENTES; do
     IF_SIN_MARCA="$IF_SIN_MARCA $dev"
   fi
 done
+if [ "$(cat /sys/class/net/veth-host/ifalias 2>/dev/null)" = networking-lab-lab-02 ]; then
+  echo "veth-host pertenece a Lab02 y sus reglas del host siguen activas: ejecuta primero «Revertir los cambios del host» del laboratorio 02."
+fi
 if [ -n "$IF_SIN_MARCA" ]; then
   echo "Se aborta: interfaces sin marca de propiedad:$IF_SIN_MARCA"
   exit 1
@@ -367,6 +368,12 @@ El router necesita saber cómo llegar a las subredes de Ventas e IT y tener NAT 
 
 ```bash
 (
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
+# Interfaz real de salida del host (eth0, enp0s3, wlan0, tun0…): se detecta antes de tocar nada.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida (ip route get 8.8.8.8). Revisa la ruta por defecto del host."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
+
 # Habilitar forwarding
 ip netns exec router sysctl -w net.ipv4.ip_forward=1
 
@@ -381,15 +388,6 @@ if [ -e /sys/class/net/veth-host ]; then
   echo "veth-host ya existe; comprueba y revierte el laboratorio anterior antes de continuar."
   exit 1
 fi
-# Interfaz de salida real del host; no se asume eth0.
-WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
-if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida; revisa 'ip route'."; exit 1; fi
-echo "Interfaz de salida del host: $WAN_IF"
-# Si el host ya usa 192.168.1.0/24, asignar 192.168.1.1 lo dejaría sin acceso a su propio gateway.
-if ip -4 route show | grep -q '^192\.168\.1\.0/24' || ip -4 -o addr show | grep -q 'inet 192\.168\.1\.'; then
-  echo "El host ya usa 192.168.1.0/24; elige otro rango para el enlace (por ejemplo 192.168.77.0/24) y úsalo en todos los pasos."
-  exit 1
-fi
 ip link add veth-host type veth peer name veth-wan
 ip link set veth-host alias networking-lab-lab-04
 ip link set veth-wan alias networking-lab-lab-04
@@ -402,7 +400,7 @@ ip link set veth-host up
 # Ruta por defecto del router hacia el host (sin ella no hay salida a Internet)
 ip netns exec router ip route add default via 192.168.1.1
 
-# El host reenvía y traduce el tráfico hacia la red real (por la interfaz $WAN_IF, que se guarda para la reversión)
+# El host reenvía y traduce el tráfico hacia la red real; la interfaz se guarda para que la reversión use la misma
 echo "$WAN_IF" > /tmp/lab04-wan_if
 if [ ! -e /tmp/lab04-ip_forward.orig ]; then
   sysctl -n net.ipv4.ip_forward > /tmp/lab04-ip_forward.orig
@@ -477,15 +475,14 @@ ip netns exec ventas1 ping -c 2 10.0.0.2            # sigue funcionando: misma s
 ip netns exec ventas1 ip route add default via 10.0.0.14   # restaurar
 
 # 2. Dirección válida de la subred IT, pero sin ningún equipo
-ip netns exec ventas1 ping -c 2 -W 1 10.0.0.20      # sin respuesta: 100% de pérdida
-ip netns exec router ip neigh show 10.0.0.20   # INCOMPLETE/FAILED: nadie contesta el ARP
+ip netns exec ventas1 ping -c 1 -W 5 10.0.0.20      # Destination Host Unreachable (llega tras ~3 s de ARP sin respuesta)
 ```
 
-**Por qué ocurre:** en la prueba 1 el kernel no tiene ninguna ruta hacia `10.0.0.17` (queda fuera de `10.0.0.0/28`), por eso falla de inmediato y sin enviar nada; dentro de la propia subred no hace falta gateway. En la prueba 2 el paquete sí llega al router, pero este no obtiene respuesta ARP de `10.0.0.20` (su entrada de vecinos queda `INCOMPLETE`/`FAILED`) y acaba devolviendo un ICMP *host unreachable* unos segundos después, cuando `ping -W 1` ya terminó, por eso solo se ve pérdida total: la subred existe, el equipo no.
+**Por qué ocurre:** en la prueba 1 el kernel no tiene ninguna ruta hacia `10.0.0.17` (queda fuera de `10.0.0.0/28`), por eso falla de inmediato y sin enviar nada; dentro de la propia subred no hace falta gateway. En la prueba 2 el paquete sí llega al router, pero este no obtiene respuesta ARP de `10.0.0.20` y devuelve un ICMP *host unreachable*: la subred existe, el equipo no.
 
 ### Experimento: máscara incorrecta y decisión de siguiente salto
 
-Se añade temporalmente `10.0.0.9/28` a `ventas2` (dirección libre dentro de Ventas). Se observa la decisión correcta y luego se reduce la máscara de `ventas1` de `/28` a `/29`: el destino `.9` quedará fuera del prefijo local y, como el gateway `.14` también queda fuera del `/29`, hará falta una ruta por defecto `onlink` para que el host pueda usarlo. Las interfaces de este laboratorio son `veth-v1` y `veth-v2`:
+Se añade temporalmente `10.0.0.9/28` a `ventas2` (dirección libre dentro de Ventas). Se observa la decisión correcta y luego se reduce la máscara de `ventas1` de `/28` a `/29`: el destino `.9` quedará fuera del prefijo local y, como el gateway `.14` tampoco cabe en un `/29` (`10.0.0.0/29` llega solo hasta `.7`), el host se queda sin ruta. Las interfaces de este laboratorio son `veth-v1` y `veth-v2`:
 
 ```bash
 sudo ip netns exec ventas2 ip addr add 10.0.0.9/28 dev veth-v2
@@ -493,21 +490,19 @@ sudo ip netns exec ventas1 ip route get 10.0.0.9
 
 sudo ip netns exec ventas1 ip addr del 10.0.0.1/28 dev veth-v1
 sudo ip netns exec ventas1 ip addr add 10.0.0.1/29 dev veth-v1
-# Al quitar la dirección /28 el kernel retiró también la ruta por defecto (su gateway dejó de ser alcanzable):
-sudo ip netns exec ventas1 ip route get 10.0.0.9        # Network is unreachable
-# Con /29, 10.0.0.14 queda fuera del prefijo local; para usarlo como gateway hay que marcarlo «onlink»:
-sudo ip netns exec ventas1 ip route add default via 10.0.0.14 dev veth-v1 onlink
-sudo ip netns exec ventas1 ip route get 10.0.0.9        # ahora sale «via 10.0.0.14»
+sudo ip netns exec ventas1 ip route show                          # ya no hay ruta por defecto
+sudo ip netns exec ventas1 ip route get 10.0.0.9                  # Network is unreachable
+sudo ip netns exec ventas1 ip route add default via 10.0.0.14     # Nexthop has invalid gateway
 sudo ip netns exec ventas1 ip neigh show
 
-# Reversión exacta: direcciones temporales y ruta por defecto original.
+# Reversión exacta: la dirección /28 y también la ruta por defecto que se perdió.
 sudo ip netns exec ventas1 ip addr del 10.0.0.1/29 dev veth-v1
 sudo ip netns exec ventas1 ip addr add 10.0.0.1/28 dev veth-v1
-sudo ip netns exec ventas1 ip route replace default via 10.0.0.14
+sudo ip netns exec ventas1 ip route add default via 10.0.0.14
 sudo ip netns exec ventas2 ip addr del 10.0.0.9/28 dev veth-v2
 ```
 
-**Resultado esperado:** con `/28`, `10.0.0.9` es local y se resuelve directamente por ARP; con `/29`, queda fuera del prefijo local: sin ruta por defecto el resultado es `Network is unreachable` (el kernel la retiró al quitar la dirección `/28`) y, una vez añadida la ruta `onlink`, `ip route get` muestra `via 10.0.0.14`. Se observa el cambio con `ip route get` y `ip neigh`; no confundas el resultado de la tabla con que el siguiente salto vaya a responder. Se ejecuta la reversión incluso si una prueba falla.
+**Resultado esperado:** con `/28`, `10.0.0.9` es local y se resuelve directamente por ARP; con `/29`, queda fuera del prefijo local y `ip route get` responde `Network is unreachable`: al quitar la única dirección de `veth-v1` el kernel retiró también la ruta por defecto, y no se puede volver a crear mientras `10.0.0.14` quede fuera de la subred (`Nexthop has invalid gateway`). La reversión restaura la dirección **y** la ruta por defecto, y se ejecuta incluso si una prueba falla.
 
 ## Observación y análisis
 
@@ -609,7 +604,7 @@ Con el bloque `192.168.10.0/24`, diseña subredes para Ventas (**60** hosts), So
 La variación dimensiona Ventas para **25 equipos** con un crecimiento previsto del **50 %** en dos años, incluyendo el gateway.
 
 ??? success "Solución"
-    \(25 \times 1{,}5 \approx 38\) equipos + 1 gateway = 39 direcciones. `/27` ofrece 30 útiles (insuficiente); `/26` ofrece 62: **`/26`**. Dimensionar solo para hoy obliga a renumerar al crecer.
+    25 × 1,5 ≈ 38 equipos + 1 gateway = 39 direcciones. `/27` ofrece 30 útiles (insuficiente); `/26` ofrece 62: **`/26`**. Dimensionar solo para hoy obliga a renumerar al crecer.
 
 ### Prueba 6: Detección de solapamientos
 
@@ -628,7 +623,6 @@ La comprobación de solapamiento contrasta `10.0.0.0/25` (Ventas) con `10.0.0.64
 ## Revertir los cambios del host
 
 ```bash
-WAN_IF=$(cat /tmp/lab04-wan_if 2>/dev/null || true)   # interfaz que guardó el Paso 8
 NS_LEFT=0
 for ns in router switch ventas1 ventas2 ventas3 ventas4 it1 it2 it3; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
@@ -643,12 +637,19 @@ if [ "$NS_LEFT" = 0 ]; then
   for ns in router switch ventas1 ventas2 ventas3 ventas4 it1 it2 it3; do
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
-  if [ -f /tmp/lab04-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab04-host-nat.added; fi
-  if [ -f /tmp/lab04-forward-out.added ]; then iptables -D FORWARD -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-out.added; fi
-  if [ -f /tmp/lab04-forward-in.added ]; then iptables -D FORWARD -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-in.added; fi
+  # Reglas del host: se retiran con la interfaz que se guardó al crearlas.
+  WAN_IF=$(cat /tmp/lab04-wan_if 2>/dev/null)
+  if [ -z "$WAN_IF" ] && { [ -f /tmp/lab04-host-nat.added ] || [ -f /tmp/lab04-forward-out.added ] || [ -f /tmp/lab04-forward-in.added ]; }; then
+    echo "No se encontró /tmp/lab04-wan_if: revisa y retira a mano las reglas de Lab04 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+  fi
+  if [ -n "$WAN_IF" ]; then
+    if [ -f /tmp/lab04-host-nat.added ]; then iptables -t nat -D POSTROUTING -s 192.168.1.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab04-host-nat.added; fi
+    if [ -f /tmp/lab04-forward-out.added ]; then iptables -D FORWARD -i veth-host -o "$WAN_IF" -s 192.168.1.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-out.added; fi
+    if [ -f /tmp/lab04-forward-in.added ]; then iptables -D FORWARD -i "$WAN_IF" -o veth-host -d 192.168.1.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab04-forward-in.added; fi
+    rm -f /tmp/lab04-wan_if
+  fi
   if [ -f /tmp/lab04-ip_forward.orig ]; then sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab04-ip_forward.orig)"; rm -f /tmp/lab04-ip_forward.orig; fi
   if [ -f /tmp/lab04-host-route.added ]; then ip route del 10.0.0.0/24 via 192.168.1.2 2>/dev/null || true; rm -f /tmp/lab04-host-route.added; fi
-  rm -f /tmp/lab04-wan_if
   if [ "$(cat /sys/class/net/veth-host/ifalias 2>/dev/null)" = networking-lab-lab-04 ]; then ip link del veth-host; fi
   for f in /sys/class/net/*/ifalias; do
     [ -r "$f" ] || continue
@@ -670,7 +671,7 @@ Ejemplo: `10.0.0.18/29` pertenece a `10.0.0.16/29`. La máscara `/29` equivale a
 ### Algoritmo VLSM verificable
 
 1. Ordena los segmentos por demanda de hosts, de mayor a menor.
-2. Se añade red y broadcast en IPv4 tradicional: para H hosts, busca el menor \(n\) tal que \(2^{n}-2 \ge H\).
+2. Se añade red y broadcast en IPv4 tradicional: para H hosts, busca el menor n tal que `2^n - 2 ≥ H`.
 3. El prefijo es `32 - n`.
 4. Se calcula el tamaño del bloque y alinea el inicio al múltiplo correspondiente.
 5. Se asigna gateway y hosts sin usar red ni broadcast.
