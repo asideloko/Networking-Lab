@@ -85,6 +85,8 @@ Además, cada router tiene conectada su propia LAN (`10.0.0.0/24`, `10.0.1.0/24`
 Este paso solo retira los namespaces creados por Lab06. No elimina recursos de Lab05 ni de otros laboratorios: ejecuta primero la limpieza de la práctica propietaria para que sus rutas, reglas y cambios del host se reviertan correctamente.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 NS_LAB="R1 R2 R3 clienteSede clienteSucA clienteSucB"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
@@ -99,6 +101,7 @@ for ns in $EXISTENTES; do
   if [ -n "$PIDS" ]; then echo "$ns tiene procesos activos ($PIDS); ejecuta su limpieza antes de repetir Lab06."; exit 1; fi
 done
 for ns in $EXISTENTES; do sudo ip netns del "$ns" 2>/dev/null || true; done
+)
 ```
 
 Si siguen activos namespaces de otras prácticas, ejecuta su reversión; este paso no los modifica.
@@ -350,7 +353,7 @@ sudo ip netns exec clienteSede ping -c 4 10.0.2.10
 sudo ip netns exec clienteSede traceroute -n 10.0.2.10
 ```
 
-**Resultado esperado:** 0% de pérdida y un salto adicional (R2, `192.168.1.2`) en el `traceroute`.
+**Resultado esperado:** 0% de pérdida y un recorrido más corto: el `traceroute` muestra `10.0.0.1` (R1), `192.168.3.2` (R3) y el destino `10.0.2.10`; R2 ya no aparece.
 
 **Los dos caminos entre R1 y R3.** Con ambos enlaces activos decide la métrica; al caer el directo, solo queda el alternativo:
 
@@ -472,6 +475,28 @@ sudo ip netns exec clienteSede traceroute -n 10.0.2.10
 ### Prueba 3: Fallo remoto y rutas de respaldo
 
 Se baja el enlace R2-R3 por **ambos extremos** (`veth-r2r3` en R2 y `veth-r3r2` en R3) y se comprueba que `clienteSucA` ya no alcanza a `clienteSucB`, aunque físicamente exista el camino R2 → R1 → R3. Después se agregan rutas de respaldo con métrica 100 (en R2 hacia `192.168.1.1`; en R3, para la Sucursal A, hacia `192.168.3.1`) y se vuelve a probar. **Efecto esperado:** hasta agregar las rutas de respaldo no hay camino, porque la única ruta de R2 hacia la Sucursal B pasa por el enlace caído; con ellas, el tráfico pasa por R1.
+
+```bash
+# Se baja el enlace R2-R3 por ambos extremos
+sudo ip netns exec R2 ip link set veth-r2r3 down
+sudo ip netns exec R3 ip link set veth-r3r2 down
+sudo ip netns exec clienteSucA ping -c 2 -W 1 10.0.2.10     # sin camino: Destination Net Unreachable
+
+# Rutas de respaldo por R1 (métrica 100)
+sudo ip netns exec R2 ip route add 10.0.2.0/24 via 192.168.1.1 metric 100
+sudo ip netns exec R3 ip route add 10.0.1.0/24 via 192.168.3.1 metric 100
+sudo ip netns exec clienteSucA ping -c 2 10.0.2.10
+sudo ip netns exec clienteSucA traceroute -n 10.0.2.10      # ahora pasa por R1
+
+# Restaurar: se quitan los respaldos, se levanta el enlace y se devuelven las rutas que el kernel retiró al caer la interfaz
+sudo ip netns exec R2 ip route del 10.0.2.0/24 via 192.168.1.1 metric 100
+sudo ip netns exec R3 ip route del 10.0.1.0/24 via 192.168.3.1 metric 100
+sudo ip netns exec R2 ip link set veth-r2r3 up
+sudo ip netns exec R3 ip link set veth-r3r2 up
+sudo ip netns exec R2 ip route add 10.0.2.0/24 via 192.168.2.2
+sudo ip netns exec R3 ip route add 10.0.1.0/24 via 192.168.2.1
+sudo ip netns exec R3 ip route add 10.0.0.0/24 via 192.168.2.1 metric 100
+```
 
 ## Diagnóstico de problemas frecuentes
 | Error | Causa | Solución |

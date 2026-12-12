@@ -152,6 +152,8 @@ Los túneles necesitan módulos del kernel; en una VM Linux estándar se cargan 
 El *VPN Gateway* vive en la **DMZ** (`10.0.99.20`). El empleado remoto (`clienteVPN`) está en "Internet": se conecta al bridge `br-wan` del host (`192.168.100.50`). El firewall publica los puertos VPN hacia la DMZ y permite el acceso de los túneles a la LAN.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for ns in VPN_GW clienteVPN; do
   if sudo ip netns list | awk '{print $1}' | grep -qx "$ns"; then
     echo "El namespace $ns ya existe: ejecuta la limpieza del laboratorio 09 antes de repetirlo"
@@ -212,21 +214,22 @@ sudo ip link set veth-wan-cvpn up
 sudo ip netns exec clienteVPN ip addr add 192.168.100.50/24 dev veth-cvpn
 sudo ip netns exec clienteVPN ip link set veth-cvpn up
 sudo ip netns exec clienteVPN ip link set lo up
+)
 ```
 
 Reglas del firewall: publicar los puertos VPN (DNAT), permitir que el gateway y sus túneles lleguen a la LAN, y devolver el tráfico de retorno hacia los túneles. **Qué se publica y qué se permite:** solo `UDP 51820` (WireGuard) y `UDP 1194` (OpenVPN) hacia **un único host** de la DMZ (`10.0.99.20`); y, desde los túneles, el tráfico hacia la red interna `10.0.0.0/22`. La segunda regla es **amplia a propósito para simplificar** (todo origen del túnel hacia toda la LAN). En una red real se acotaría por usuario, recurso y puerto, con la misma lógica de mínimo privilegio del laboratorio 08:
 
 ```bash
 # Publicar WireGuard (51820/udp) y OpenVPN (1194/udp) hacia el VPN Gateway.
-if ! sudo ip netns exec firewall iptables -t nat -C PREROUTING -i veth-fw-wan -p udp -m multiport --dports 51820,1194 -j DNAT --to-destination 10.0.99.20; then
+if ! sudo ip netns exec firewall iptables -t nat -C PREROUTING -i veth-fw-wan -p udp -m multiport --dports 51820,1194 -j DNAT --to-destination 10.0.99.20 2>/dev/null; then
   sudo ip netns exec firewall iptables -t nat -A PREROUTING -i veth-fw-wan -p udp -m multiport --dports 51820,1194 -j DNAT --to-destination 10.0.99.20 && touch /tmp/lab09/fw-dnat.added
 fi
-if ! sudo ip netns exec firewall iptables -C FORWARD -i veth-fw-wan -o br-dmz -p udp -d 10.0.99.20 -m multiport --dports 51820,1194 -j ACCEPT; then
+if ! sudo ip netns exec firewall iptables -C FORWARD -i veth-fw-wan -o br-dmz -p udp -d 10.0.99.20 -m multiport --dports 51820,1194 -j ACCEPT 2>/dev/null; then
   sudo ip netns exec firewall iptables -I FORWARD 1 -i veth-fw-wan -o br-dmz -p udp -d 10.0.99.20 -m multiport --dports 51820,1194 -j ACCEPT && touch /tmp/lab09/fw-forward-dmz.added
 fi
 
 # Los túneles (10.8.0.0/24 y 10.9.0.0/24, ambas dentro de 10.8.0.0/15) pueden llegar a la red interna.
-if ! sudo ip netns exec firewall iptables -C FORWARD -i br-dmz -o veth-fw-lan -s 10.8.0.0/15 -d 10.0.0.0/22 -j ACCEPT; then
+if ! sudo ip netns exec firewall iptables -C FORWARD -i br-dmz -o veth-fw-lan -s 10.8.0.0/15 -d 10.0.0.0/22 -j ACCEPT 2>/dev/null; then
   sudo ip netns exec firewall iptables -I FORWARD 1 -i br-dmz -o veth-fw-lan -s 10.8.0.0/15 -d 10.0.0.0/22 -j ACCEPT && touch /tmp/lab09/fw-forward-lan.added
 fi
 if ! sudo ip netns exec firewall ip route show 10.8.0.0/24 | grep -q 'via 10.0.99.20'; then
@@ -253,6 +256,8 @@ cat /tmp/lab09/dnat.txt
 ### Paso 3: Configurar túnel GRE entre R1 y R2
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for spec in 'R1 gre1' 'R2 gre1'; do
   set -- $spec
   if sudo ip netns exec "$1" ip link show "$2" >/dev/null 2>&1; then
@@ -260,6 +265,7 @@ for spec in 'R1 gre1' 'R2 gre1'; do
     exit 1
   fi
 done
+)
 ```
 
 GRE encapsula paquetes IP dentro de otros paquetes IP, **sin cifrarlos ni autenticarlos criptográficamente**: cualquiera que capture el enlace verá el contenido original.
@@ -281,6 +287,8 @@ sudo ip netns exec R2 ip link set gre1 up
 ### Paso 4: Verificar túnel GRE y crear el túnel R2-R3
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for spec in 'R2 gre2' 'R3 gre2'; do
   set -- $spec
   if sudo ip netns exec "$1" ip link show "$2" >/dev/null 2>&1; then
@@ -290,6 +298,7 @@ for spec in 'R2 gre2' 'R3 gre2'; do
 done
 sudo ip netns exec R1 ip tunnel show gre1
 sudo ip netns exec R1 ping -c 4 10.10.0.2
+)
 ```
 
 ```bash
@@ -369,6 +378,8 @@ sudo ip netns exec R2 ip route replace 10.0.0.0/24 via 192.168.1.1 dev veth-r2r1
 Una VPN IPsec de producción usa un demonio IKE (por ejemplo strongSwan) que negocia las claves. Los demonios guardan su configuración y sus *sockets* en rutas del sistema compartidas, así que **dos routers no pueden ejecutar uno cada uno dentro de namespaces sin trabajo adicional**. Para entender IPsec sin ese problema configuramos el kernel directamente (*manual keying*): definimos las **asociaciones de seguridad** (SA, con sus claves) y las **políticas** que dicen qué tráfico se cifra.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 # Claves de prueba (las mismas en ambos extremos y en ambos sentidos: solo para demostración;
 # en producción, IKE genera claves distintas por sentido y las renueva)
 KEY_ENC=0x$(openssl rand -hex 32)     # AES-256
@@ -409,6 +420,7 @@ sudo ip netns exec R2 ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir in 
     tmpl src 192.168.1.1 dst 192.168.1.2 proto esp reqid 1 mode tunnel && touch /tmp/lab09/R2-policy-in.added
 sudo ip netns exec R2 ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir fwd \
     tmpl src 192.168.1.1 dst 192.168.1.2 proto esp reqid 1 mode tunnel && touch /tmp/lab09/R2-policy-fwd.added
+)
 ```
 
 ### Paso 8: Verificar IPsec
@@ -441,6 +453,8 @@ El selector de las políticas es `10.0.0.0/24` ↔ `10.0.1.0/24`: **solo ese tr�
 Un servidor OpenVPN de acceso remoto "real" necesita esa PKI (CA, certificado de servidor y de cada cliente) y no se genera en unos pocos comandos. Aquí se usa el modo de **clave estática compartida**, que **no usa TLS**, no ofrece secreto perfecto hacia adelante y está en desuso; es suficiente para ver el túnel `tun` y su sobrecarga, pero **no representa una configuración segura de producción**.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 sudo apt-get install -y openvpn
 if [ ! -f /tmp/lab09/.networking-lab-owned ]; then
   echo "Ejecuta primero el Paso 2: no existe el directorio temporal marcado del laboratorio 09."
@@ -474,6 +488,7 @@ else
       --secret /tmp/lab09/static.key --cipher AES-256-CBC "${OVPN_STATIC_FLAGS[@]}" \
       --route 10.0.0.0 255.255.252.0
 fi
+)
 ```
 
 !!! warning "Compatibilidad de OpenVPN"
@@ -527,9 +542,9 @@ Las claves efímeras y las claves de sesión se renuevan automáticamente según
 
 ```bash
 sudo apt-get install -y wireguard-tools
-mkdir -p /tmp/lab09 && cd /tmp/lab09
-# Entre paréntesis (subshell) para que el umask restrictivo no persista en tu sesión
-( umask 077
+mkdir -p /tmp/lab09
+# Entre paréntesis (subshell) para que ni el umask restrictivo ni el cambio de directorio persistan en tu sesión
+( umask 077; cd /tmp/lab09
   wg genkey | tee gw.key  | wg pubkey > gw.pub
   wg genkey | tee cli.key | wg pubkey > cli.pub )
 ```
@@ -697,6 +712,8 @@ Con DF activado, el router descarta el paquete grande y avisa con ICMP «fragmen
 Se configura un túnel GRE entre R1 y R3 sobre el enlace directo `192.168.3.0/30` que se creó en el Paso 6 del laboratorio 06 (debe seguir activo) para tener redundancia.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for ns in R1 R3; do
   if sudo ip netns exec "$ns" ip link show gre3 >/dev/null 2>&1; then
     echo "$ns/gre3 ya existe; no se sobrescribe una interfaz ajena."; exit 1
@@ -713,6 +730,7 @@ sudo ip netns exec R3 ip tunnel add gre3 mode gre remote 192.168.3.1 local 192.1
 sudo ip netns exec R3 ip link set gre3 alias networking-lab-lab-09
 sudo ip netns exec R3 ip addr add 10.10.0.10/30 dev gre3
 sudo ip netns exec R3 ip link set gre3 up
+)
 ```
 
 ### Prueba 2: Rutas redundantes
