@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 11 · ARQUITECTURA DE RED EMPRESARIAL"
-description: 'Arquitectura de Red Empresarial: diseño jerárquico Core-Distribución-Acceso, redundancia, firewall perimetral, segmentación de red y DMZ.'
+description: "Laboratorio 11 de NETWORKING Lab — Arquitectura de Red Empresarial."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 11</p>
@@ -100,6 +100,8 @@ Queda una sede con dos routers de núcleo (`Core1`, `Core2`), dos de distribuci�
 Este paso solo retira namespaces y enlaces marcados como propios de Lab11. No elimina `br-wan`, `veth-host`, `veth-wan-cvpn` ni recursos de otros laboratorios; ejecuta la reversión de cada práctica anterior por separado.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 NS_LAB="Core1 Core2 Dist1 Dist2 Access1 Access2 Firewall ServidorWeb ServidorDNS ventas it admin"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
@@ -125,6 +127,7 @@ for f in /sys/class/net/*/ifalias; do
   sudo ip link del "$dev" 2>/dev/null || true
 done
 if [ -f /tmp/lab11/.networking-lab-lab-11 ]; then sudo rm -rf /tmp/lab11; fi
+)
 ```
 
 Si hay recursos activos de otro laboratorio, ejecuta primero la limpieza de ese laboratorio; este paso no los modifica.
@@ -166,6 +169,13 @@ enlace Core2 veth-c2d2 10.255.1.13/30 Dist2 veth-d2c2 10.255.1.14/30
 ### Paso 3: Firewall, Internet y DMZ
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
+# Interfaz real de salida del host (eth0, enp0s3, wlan0, tun0…): se detecta antes de crear nada.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida (ip route get 8.8.8.8). Revisa la ruta por defecto del host."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
+
 # Core <-> Firewall
 enlace Core1 veth-c1fw 10.255.2.1/30 Firewall veth-fwc1 10.255.2.2/30
 enlace Core2 veth-c2fw 10.255.2.5/30 Firewall veth-fwc2 10.255.2.6/30
@@ -181,20 +191,21 @@ sudo ip addr add 192.168.100.2/24 dev veth-wan-fw
 sudo ip link set veth-wan-fw up
 sudo ip netns exec Firewall ip route add default via 192.168.100.2
 
-# El host reenvía y traduce hacia la red real (cambia eth0 por tu interfaz de salida)
+# El host reenvía y traduce hacia la red real; la interfaz se guarda para que la reversión use la misma
+echo "$WAN_IF" > /tmp/lab11-wan_if
 if [ ! -e /tmp/lab11-ip_forward.orig ]; then
   sudo sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab11-ip_forward.orig >/dev/null
 fi
 sudo sysctl -w net.ipv4.ip_forward=1
-if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE; then
-  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab11-host-nat.added
+if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab11-host-nat.added
 fi
 # El host puede tener FORWARD=DROP; abre solo el enlace WAN de esta práctica y su retorno.
-if ! sudo iptables -C FORWARD -i veth-wan-fw -o eth0 -s 192.168.100.0/24 -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i veth-wan-fw -o eth0 -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab11-forward-out.added
+if ! sudo iptables -C FORWARD -i veth-wan-fw -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i veth-wan-fw -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab11-forward-out.added
 fi
-if ! sudo iptables -C FORWARD -i eth0 -o veth-wan-fw -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i eth0 -o veth-wan-fw -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab11-forward-in.added
+if ! sudo iptables -C FORWARD -i "$WAN_IF" -o veth-wan-fw -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i "$WAN_IF" -o veth-wan-fw -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab11-forward-in.added
 fi
 
 # DMZ: un bridge en el firewall con los dos servidores públicos
@@ -215,6 +226,7 @@ for s in "ServidorWeb veth-web veth-fw-web 10.0.99.10/24" "ServidorDNS veth-dns 
   sudo ip netns exec $1 ip link set lo up
   sudo ip netns exec $1 ip route add default via 10.0.99.1
 done
+)
 ```
 
 !!! danger "Cambio en el host en el Paso 3"
@@ -497,6 +509,8 @@ La DMZ (`10.0.99.0/24`) **no** es una VLAN en este laboratorio: es un segmento p
 Esta prueba convierte a `Dist2` en un segundo gateway de las tres VLAN. Requiere `keepalived`; se ejecuta dentro de namespaces, pero la instalación del paquete modifica el inventario de software del host. Las direcciones físicas de los routers serán `.2` y `.3`; la dirección `.1` quedará reservada para la IP virtual (VIP), que no debe configurarse estáticamente en ninguno de los dos.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 sudo apt-get install -y keepalived
 if [ -e /tmp/lab11 ]; then echo "/tmp/lab11 ya existe; ejecuta la reversión antes de repetir la prueba."; exit 1; fi
 mkdir -p /tmp/lab11
@@ -637,6 +651,7 @@ sudo kill -TERM "$(cat /tmp/lab11/dist1.pid)"
 sleep 4
 sudo ip netns exec Dist2 ip -br addr show veth-d2a1.10
 sudo ip netns exec ventas ping -c 3 10.0.10.1
+)
 ```
 
 **Resultado esperado:** la VIP `10.0.10.1` (y las otras dos VIP) aparece primero en Dist1 y, al detener su proceso keepalived, pasa a Dist2. Los hosts no cambian su ruta por defecto. Esto prueba redundancia de gateway en las VLAN; no prueba continuidad de WAN ni de DHCP/DNS. Para volver al estado base, ejecuta el bloque de reversión dla prueba antes de seguir.
@@ -680,6 +695,8 @@ if [ -f /tmp/lab11/.networking-lab-lab-11 ]; then sudo rm -rf /tmp/lab11; fi
 Linux bridge implementa STP clásico (`stp_state 1`); no implementa RSTP de forma nativa mediante `iproute2`. RSTP se estudia como evolución de STP y requiere un componente compatible específico. La prueba crea dos switches con dos enlaces paralelos: sin STP se forma un bucle de capa 2; con STP, uno de los puertos queda bloqueado.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if sudo ip netns list | awk '{print $1}' | grep -Fxq Access2; then
   echo "Access2 ya existe; ejecuta la reversión dla prueba STP antes de repetirlo."
   exit 1
@@ -709,6 +726,7 @@ done
 sleep 30
 sudo ip netns exec Access1 bridge link show
 sudo ip netns exec Access2 bridge link show
+)
 ```
 
 **Resultado esperado:** los bridges eligen un puerto raíz y uno de los enlaces paralelos queda en estado `blocking` o `disabled` para evitar el bucle. Si el kernel no muestra el estado, se consulta `bridge -d link show` y los registros del kernel. No debe confundirse STP clásico con RSTP.
@@ -783,9 +801,17 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
   # 3. Restaurar NAT, FORWARD e ip_forward del host solo mediante marcadores de propiedad.
-  if [ -f /tmp/lab11-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab11-host-nat.added; fi
-  if [ -f /tmp/lab11-forward-out.added ]; then sudo iptables -D FORWARD -i veth-wan-fw -o eth0 -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab11-forward-out.added; fi
-  if [ -f /tmp/lab11-forward-in.added ]; then sudo iptables -D FORWARD -i eth0 -o veth-wan-fw -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab11-forward-in.added; fi
+  # Reglas del host: se retiran con la interfaz que se guardó al crearlas.
+  WAN_IF=$(cat /tmp/lab11-wan_if 2>/dev/null)
+  if [ -z "$WAN_IF" ] && { [ -f /tmp/lab11-host-nat.added ] || [ -f /tmp/lab11-forward-out.added ] || [ -f /tmp/lab11-forward-in.added ]; }; then
+    echo "No se encontró /tmp/lab11-wan_if: revisa y retira a mano las reglas de Lab11 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+  fi
+  if [ -n "$WAN_IF" ]; then
+    if [ -f /tmp/lab11-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab11-host-nat.added; fi
+    if [ -f /tmp/lab11-forward-out.added ]; then sudo iptables -D FORWARD -i veth-wan-fw -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab11-forward-out.added; fi
+    if [ -f /tmp/lab11-forward-in.added ]; then sudo iptables -D FORWARD -i "$WAN_IF" -o veth-wan-fw -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab11-forward-in.added; fi
+    rm -f /tmp/lab11-wan_if
+  fi
   if [ -f /tmp/lab11-ip_forward.orig ]; then sudo sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab11-ip_forward.orig)"; rm -f /tmp/lab11-ip_forward.orig; fi
 
   # 4. Retirar solo el extremo WAN que creó este laboratorio. br-wan pertenece al laboratorio 08 y se conserva.

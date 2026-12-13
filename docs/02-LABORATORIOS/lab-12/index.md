@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 12 · ARQUITECTURAS MODERNAS DE RED"
-description: 'Arquitecturas Modernas de Red: redes híbridas, VPC, conectividad nube-sede, ZTNA, control de acceso por aplicación y microsegmentación.'
+description: "Laboratorio 12 de NETWORKING Lab — Arquitecturas Modernas de Red."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 12</p>
@@ -101,6 +101,8 @@ La red `10.8.0.0/24` es una **red virtual de acceso de los usuarios del escenari
 Este paso solo retira namespaces creados por Lab12. No elimina `br-wan`, `veth-host`, `veth-wan-fw`, `veth-wan-cvpn` ni recursos de otros laboratorios; ejecuta la reversión de cada práctica anterior por separado.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 NS_LAB="OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
@@ -112,6 +114,7 @@ for ns in $EXISTENTES; do
 done
 if [ -e /tmp/lab12-pids ]; then echo "/tmp/lab12-pids existe; ejecuta la limpieza completa antes de repetir Lab12."; exit 1; fi
 for ns in $EXISTENTES; do sudo ip netns del "$ns" 2>/dev/null || true; done
+)
 ```
 
 Si quedan recursos de otra práctica, ejecuta primero su reversión; este paso no los modifica.
@@ -237,6 +240,8 @@ done
 Cada aplicación se representa con un servicio TCP sencillo (`nc` en modo escucha):
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ -e /tmp/lab12-pids ]; then
   echo "Existe un registro de procesos anterior; ejecuta la limpieza del laboratorio 12 antes de repetirlo"
   exit 1
@@ -246,6 +251,7 @@ sudo ip netns exec AppServer sh -c 'nc -lk -p 8080 >/dev/null 2>&1 </dev/null & 
 sudo ip netns exec DBServer  sh -c 'nc -lk -p 3306 >/dev/null 2>&1 </dev/null & echo "$! 3306" >> /tmp/lab12-pids'
 sudo ip netns exec EC2_Server sh -c 'nc -lk -p 8080 >/dev/null 2>&1 </dev/null & echo "$! 8080" >> /tmp/lab12-pids'
 sudo ip netns exec RDS_Server sh -c 'nc -lk -p 5432 >/dev/null 2>&1 </dev/null & echo "$! 5432" >> /tmp/lab12-pids'
+)
 ```
 
 ### Paso 8: Política [Zero Trust](https://csrc.nist.gov/pubs/sp/800/207/final) en el broker (acceso mínimo por aplicación)

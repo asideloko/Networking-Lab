@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 15 · IMPLEMENTACIÓN PRÁCTICA INTEGRAL"
-description: 'Implementación Práctica Integral: redes multisede, direccionamiento VLSM, routing estático, OSPF con FRRouting, nftables, NAT, DHCP, DNS y redundancia VRRP.'
+description: "Laboratorio 15 de NETWORKING Lab — Implementación Práctica Integral."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 15</p>
@@ -98,6 +98,8 @@ Tres ideas para leerlo: (1) la **única salida a Internet** es la WAN de R1 (R2 
 Este paso solo puede retirar recursos de una ejecución anterior de Lab15. **No elimina namespaces ni interfaces de otros laboratorios**, no toca `br-wan` y no retira `veth-host`, `veth-wan-fw`, `veth-wan-cvpn` ni `veth-wan-op`. Se ejecuta primero la reversión de cada laboratorio anterior para restaurar sus propias rutas, reglas y parámetros del host.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 NS_LAB="R1 R2 SWsrv fin ven ges srv suc"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
@@ -111,7 +113,7 @@ for ns in $EXISTENTES; do
   if [ -n "$PIDS" ]; then echo "$ns tiene procesos activos ($PIDS); ejecuta la limpieza antes de repetir Lab15."; exit 1; fi
 done
 if [ -e /tmp/lab15 ]; then echo "/tmp/lab15 existe; ejecuta la limpieza completa de Lab15 antes de repetirlo."; exit 1; fi
-for f in /tmp/lab15-ip_forward.orig /tmp/lab15-host-nat.added /tmp/lab15-forward-out.added /tmp/lab15-forward-in.added; do
+for f in /tmp/lab15-host-nat.added; do
   if [ -e "$f" ]; then echo "Existe el marcador $f; ejecuta la reversión completa de Lab15 antes de repetirlo."; exit 1; fi
 done
 if [ -e /sys/class/net/veth-wan-r1 ] && [ "$(cat /sys/class/net/veth-wan-r1/ifalias 2>/dev/null)" != networking-lab-lab-15 ]; then
@@ -119,12 +121,39 @@ if [ -e /sys/class/net/veth-wan-r1 ] && [ "$(cat /sys/class/net/veth-wan-r1/ifal
 fi
 for ns in $EXISTENTES; do sudo ip netns del "$ns" 2>/dev/null || true; done
 if [ "$(cat /sys/class/net/veth-wan-r1/ifalias 2>/dev/null)" = networking-lab-lab-15 ]; then sudo ip link del veth-wan-r1; fi
+)
 ```
 
 Si aparece un namespace `R1` o `R2` de otra práctica, no lo borres aquí: ejecuta la reversión de esa práctica primero.
 ## 15.1 Configuración de red básica
 
 R1 es el router de la sede: una WAN hacia el host (que hace de "Internet"), NAT, y su primera LAN (Finanzas).
+
+Primero se crean los *namespaces* de la práctica, todos con la marca `networking-lab-lab-15` en `lo`; se activa el reenvío en los dos routers (R1 y R2) y se define `enlace`, la función que crea un par `veth` con una IP en cada extremo:
+
+```bash
+for ns in R1 R2 SWsrv fin ven ges srv suc; do
+  sudo ip netns add "$ns"
+  sudo ip netns exec "$ns" ip link set lo up
+  sudo ip netns exec "$ns" ip link set lo alias networking-lab-lab-15
+done
+for r in R1 R2; do
+  sudo ip netns exec $r sysctl -qw net.ipv4.ip_forward=1
+done
+
+# enlace NS_A IF_A IP_A NS_B IF_B IP_B : crea un par veth con una IP en cada extremo
+enlace() {
+  sudo ip link add $2 type veth peer name $5
+  sudo ip link set $2 alias networking-lab-lab-15
+  sudo ip link set $5 alias networking-lab-lab-15
+  sudo ip link set $2 netns $1
+  sudo ip link set $5 netns $4
+  sudo ip netns exec $1 ip addr add $3 dev $2
+  sudo ip netns exec $1 ip link set $2 up
+  sudo ip netns exec $4 ip addr add $6 dev $5
+  sudo ip netns exec $4 ip link set $5 up
+}
+```
 
 La WAN une R1 con el **host** (sin namespace), así que se configura a mano:
 
@@ -142,19 +171,26 @@ sudo ip link set veth-wan-r1 up
 sudo ip netns exec R1 ip route add default via 192.168.100.2
 sudo ip netns exec R1 iptables -t nat -A POSTROUTING -o veth-r1-wan -j MASQUERADE
 
-# El host reenvía y traduce hacia la red real (cambia eth0 por tu interfaz de salida)
-# Guarda el valor original de ip_forward: la limpieza lo restaura
+# El host reenvía y traduce hacia la red real. La interfaz real de salida (eth0, enp0s3, wlan0, tun0…) se detecta
+# y se guarda para que la reversión use la misma; también se guarda el valor original de ip_forward.
 mkdir -p /tmp/lab15
-sysctl -n net.ipv4.ip_forward > /tmp/lab15/ip_forward.orig
-sudo sysctl -w net.ipv4.ip_forward=1
-if ! sudo iptables -C FORWARD -i veth-wan-r1 -o eth0 -s 192.168.100.0/24 -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i veth-wan-r1 -o eth0 -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab15/host-forward-out.added
-fi
-if ! sudo iptables -C FORWARD -i eth0 -o veth-wan-r1 -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i eth0 -o veth-wan-r1 -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab15/host-forward-in.added
-fi
-if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE; then
-  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab15-host-nat.added
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then
+  echo "El host no tiene ruta hacia Internet (ip route get 8.8.8.8): se omite la salida real; el resto del laboratorio funciona igual."
+else
+  echo "Interfaz de salida del host: $WAN_IF"
+  echo "$WAN_IF" > /tmp/lab15/wan_if
+  [ -e /tmp/lab15/ip_forward.orig ] || sysctl -n net.ipv4.ip_forward > /tmp/lab15/ip_forward.orig
+  sudo sysctl -w net.ipv4.ip_forward=1
+  if ! sudo iptables -C FORWARD -i veth-wan-r1 -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null; then
+    sudo iptables -I FORWARD 1 -i veth-wan-r1 -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab15/host-forward-out.added
+  fi
+  if ! sudo iptables -C FORWARD -i "$WAN_IF" -o veth-wan-r1 -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+    sudo iptables -I FORWARD 1 -i "$WAN_IF" -o veth-wan-r1 -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab15/host-forward-in.added
+  fi
+  if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+    sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab15-host-nat.added
+  fi
 fi
 
 # Primera LAN: Finanzas (10.0.1.0/25)
@@ -163,7 +199,7 @@ sudo ip netns exec fin ip route add default via 10.0.1.1
 ```
 
 !!! danger "Cambio en el host en este apartado"
-    Los comandos `sudo ip addr add … dev veth-wan-r1`, `sudo sysctl -w net.ipv4.ip_forward=1` e `iptables -t nat … -o eth0 -j MASQUERADE` **se ejecutan en el equipo real**, no dentro de un namespace (los de `ip netns exec R1 …` sí están aislados). El valor original de `ip_forward` y la creación de la regla NAT quedan registrados para revertirlos al terminar.
+    Los comandos `sudo ip addr add … dev veth-wan-r1`, `sudo sysctl -w net.ipv4.ip_forward=1` e `iptables -t nat … -o "$WAN_IF" -j MASQUERADE` **se ejecutan en el equipo real**, no dentro de un namespace (los de `ip netns exec R1 …` sí están aislados). El valor original de `ip_forward` y la creación de la regla NAT quedan registrados para revertirlos al terminar.
 
 ### Verificar conectividad WAN
 
@@ -192,7 +228,7 @@ sudo ip netns exec fin ping -c 3 192.168.100.2
 
 1. Ordenar las necesidades de mayor a menor cantidad de hosts (incluyendo redes del mismo tamaño).
 2. Para cada segmento, sumar red y broadcast (`hosts + 2`) y redondear al siguiente tamaño potencia de dos.
-3. Calcular el prefijo: \(32-\log_2(\text{tamaño del bloque})\); comprobar que el bloque queda alineado en su frontera de red.
+3. Calcular el prefijo: `32 − log2(tamaño del bloque)`; comprobar que el bloque queda alineado en su frontera de red.
 4. Asignar cada bloque dentro de `10.0.0.0/22`, sin solapamientos, reservando espacio de crecimiento.
 5. Verificar red, broadcast, rango útil, gateway y máscara de cada segmento.
 
@@ -272,6 +308,8 @@ La configuración con un bridge Linux con filtrado de VLAN y *router-on-a-stick*
 | `trunk.10`, `trunk.20`, `trunk.30` | **Subinterfaces** de R1 sobre `trunk`, una por VLAN, con la IP del *gateway* de cada VLAN | R1 |
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 sudo apt-get install -y openvswitch-switch
 mkdir -p /tmp/lab15
 if sudo ovs-vsctl br-exists ovs-sw; then
@@ -310,6 +348,7 @@ done
 
 # Limpieza (el bridge OVS persiste incluso tras reiniciar):
 # sudo ovs-vsctl --if-exists del-br ovs-sw
+)
 ```
 
 Los equipos finales (`fin`, `ven`, `ges`) tendrían su IP y su *gateway* como en 15.2, pero conectados al puerto de acceso de su VLAN. Estas subinterfaces llevan las IP de *gateway* **en lugar de** las interfaces `veth-r1fin`, `veth-r1ven` y `veth-r1ges` del 15.2: **no deben coexistir las dos formas** con las mismas subredes. Se verifica en el entorno propio antes de adoptarlo: este bloque ilustra el modelo trunk/access, no se encadena con el firewall, el DHCP ni el OSPF de los apartados siguientes (que usan los nombres de interfaz del 15.2).
@@ -510,6 +549,7 @@ El protocolo OSPF (número 89) debe aceptarse en `input`, o R1 dejaría de ver a
     sudo ip netns exec R1 iptables -t nat -A PREROUTING -i veth-r1-wan -p tcp --dport 80 -j DNAT --to-destination 10.0.0.10:80
     sudo ip netns exec srv sh -c 'nc -l -p 80 >/dev/null 2>&1 </dev/null &'
     nc -zv -w 2 192.168.100.1 80        # desde el host («Internet»)
+    sudo ip netns pids srv | xargs -r sudo kill     # cierra el listener si siguió esperando (la limpieza no continúa con procesos vivos)
     ```
 
     Sin la regla de `PREROUTING`, el host no alcanzaría el servidor aunque la política de `forward` lo permitiera.
@@ -609,7 +649,10 @@ Resultados esperados: `app.secops.local` devuelve `10.0.0.10`, `db.secops.local`
 Los clientes piden dirección en lugar de tener una fija. Para que `dhclient` no toque el `resolv.conf` de el equipo, se asigna a cada namespace el suyo:
 
 ```bash
+# Inventario: la limpieza solo borrará los /etc/netns que no existían antes de esta práctica.
+touch /tmp/lab15/netns.preexistente
 for ns in fin ven; do
+  [ -e /etc/netns/$ns ] && echo "$ns" >> /tmp/lab15/netns.preexistente
   sudo mkdir -p /etc/netns/$ns
   sudo touch /etc/netns/$ns/resolv.conf
 done
@@ -698,6 +741,8 @@ sudo ip netns exec R2 keepalived -P -f /tmp/lab15/ka-r2.conf -p /tmp/lab15/ka-r2
 ### Verificar y probar el *failover*
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 sleep 5
 sudo ip netns exec R1 ip -4 addr show dev veth-r1srv     # R1 tiene 10.0.0.1 como IP virtual
 sudo ip netns exec srv ping -c 2 10.0.0.1
@@ -725,6 +770,7 @@ done
 sleep 5
 sudo ip netns exec R2 ip -4 addr show dev veth-r2srv     # ahora R2 tiene 10.0.0.1
 sudo ip netns exec srv ping -c 3 10.0.0.1                # el gateway sigue respondiendo
+)
 ```
 
 **Alcance de VRRP.** VRRP proporciona **redundancia del *gateway***, **no redundancia integral de toda la infraestructura**. Si R1 pierde **solo su conectividad WAN** pero **su interfaz LAN sigue funcionando**, R1 sigue enviando anuncios y conservando la IP virtual: **la configuración mostrada no provoca una transferencia automática**, y los servidores seguirían enviando su tráfico a un *gateway* sin salida. Para cubrir esa condición hace falta **seguimiento del estado de interfaces o rutas** y una **política de prioridad** que lo acompañe. Con `keepalived`:
@@ -794,13 +840,13 @@ Casos de diagnóstico habituales. Los ejemplos de direcciones (`10.10.1.100`) so
 # Si falla, la MTU del camino es menor que 1500 (por ejemplo, por la encapsulación de un túnel).
 ping -M do -s 1472 -c 2 10.10.1.100
 ping -M do -s 1410 -c 2 10.10.1.100
-sudo tcpdump -i eth0 host 10.10.1.100 and port 445 -w captura.pcap
+sudo tcpdump -i any host 10.10.1.100 and port 445 -w captura.pcap
 
 # Limitar el MSS de las conexiones que atraviesan el router (se aplica habitualmente en la tabla mangle).
 # 1360 = 1400 (MTU efectiva del túnel) - 20 (IP) - 20 (TCP).
 # Aplicar dentro del router del laboratorio y limitarlo al flujo ilustrativo.
 # No modifica el firewall global del host. El destino es de ejemplo, no parte de la topología base.
-if ! sudo ip netns exec R1 iptables -t mangle -C FORWARD -s 10.0.0.0/22 -d 10.10.1.100/32 -o veth-r1-wan -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360; then
+if ! sudo ip netns exec R1 iptables -t mangle -C FORWARD -s 10.0.0.0/22 -d 10.10.1.100/32 -o veth-r1-wan -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 2>/dev/null; then
   sudo ip netns exec R1 iptables -t mangle -A FORWARD -s 10.0.0.0/22 -d 10.10.1.100/32 -o veth-r1-wan -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360
   touch /tmp/lab15/tcpmss.added
 fi
@@ -1000,13 +1046,18 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
     for ns in fin ven; do grep -qx "$ns" /tmp/lab15/netns.preexistente || sudo rm -rf "/etc/netns/$ns"; done
   fi
 else echo "Se conservan interfaces y /etc/netns: hay namespaces o PID que requieren revisión."; fi
+# Reglas del host: se retiran con la interfaz que se guardó al crearlas.
+WAN_IF=$(cat /tmp/lab15/wan_if 2>/dev/null)
+if [ -z "$WAN_IF" ] && { [ -f /tmp/lab15/host-forward-out.added ] || [ -f /tmp/lab15/host-forward-in.added ] || [ -f /tmp/lab15-host-nat.added ]; }; then
+  echo "No se encontró /tmp/lab15/wan_if: revisa y retira a mano las reglas de Lab15 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+fi
+if [ -n "$WAN_IF" ] && [ -f /tmp/lab15/host-forward-out.added ]; then
+  sudo iptables -D FORWARD -i veth-wan-r1 -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true
+fi
+if [ -n "$WAN_IF" ] && [ -f /tmp/lab15/host-forward-in.added ]; then
+  sudo iptables -D FORWARD -i "$WAN_IF" -o veth-wan-r1 -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
+fi
 # Restaura ip_forward al valor original (no se asume 0)
-if [ -f /tmp/lab15/host-forward-out.added ]; then
-  sudo iptables -D FORWARD -i veth-wan-r1 -o eth0 -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true
-fi
-if [ -f /tmp/lab15/host-forward-in.added ]; then
-  sudo iptables -D FORWARD -i eth0 -o veth-wan-r1 -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
-fi
 [ -f /tmp/lab15/ip_forward.orig ] && sudo sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab15/ip_forward.orig)"
 # Archivos persistentes del caso ARP: solo si los creó este laboratorio
 [ -f /tmp/lab15/creado-99-arp ] && sudo rm -f /etc/sysctl.d/99-networking-lab-arp.conf
@@ -1015,8 +1066,8 @@ fi
 for n in 2 3; do
   [ -f /tmp/lab15/gc_thresh$n.orig ] && sudo sysctl -w net.ipv4.neigh.default.gc_thresh$n="$(cat /tmp/lab15/gc_thresh$n.orig)"
 done
-if [ -f /tmp/lab15-host-nat.added ]; then
-  sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true
+if [ -n "$WAN_IF" ] && [ -f /tmp/lab15-host-nat.added ]; then
+  sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true
   rm -f /tmp/lab15-host-nat.added
 fi
 if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
