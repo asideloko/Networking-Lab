@@ -91,10 +91,13 @@ Quedan operativos un equipo `NOC` con herramientas de diagnóstico, un `AppServe
 Este laboratorio continúa sobre la red del laboratorio 12 (namespaces `OnPremise`, `AppServer`, `DBServer`, `AWS_VPC`, `EC2_Server`...). Se comprueba que `OnPremise` conserva la marca del laboratorio 12 y sigue en pie:
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ "$(sudo ip netns exec OnPremise cat /sys/class/net/lo/ifalias 2>/dev/null)" != networking-lab-lab-12 ]; then echo "OnPremise no pertenece a Lab12 o no está disponible; ejecuta su configuración antes de Lab13."; exit 1; fi
 sudo ip netns list
 sudo ip netns exec OnPremise ping -c 2 10.100.1.10
 sudo ip netns exec OnPremise ping -c 2 10.0.0.10
+)
 ```
 
 Si no existe, ejecuta antes el laboratorio 12. Se instalan las herramientas (en el host):
@@ -106,6 +109,8 @@ sudo apt-get install -y mtr-tiny traceroute tcpdump iperf3 rsyslog rsyslog-gnutl
 ### Paso 2: Crear servidores de monitoreo
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for ns in NOC SIEM; do
   if sudo ip netns list | awk '{print $1}' | grep -qx "$ns"; then
     echo "El namespace $ns ya existe: ejecuta la limpieza del laboratorio 13 antes de repetirlo"
@@ -121,6 +126,7 @@ sudo ip netns add NOC
 sudo ip netns exec NOC ip link set lo alias networking-lab-lab-13
 sudo ip netns add SIEM
 sudo ip netns exec SIEM ip link set lo alias networking-lab-lab-13
+)
 ```
 
 ### Paso 3: Conectarlos a la LAN de OnPremise
@@ -152,6 +158,13 @@ done
 Para las pruebas hacia Internet, OnPremise se conecta al host y traduce direcciones (NAT):
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
+# Interfaz real de salida del host (eth0, enp0s3, wlan0, tun0…): se detecta antes de crear nada.
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then echo "No se pudo determinar la interfaz de salida (ip route get 8.8.8.8). Revisa la ruta por defecto del host."; exit 1; fi
+echo "Interfaz de salida del host: $WAN_IF"
+
 if [ -e /sys/class/net/veth-wan-op ]; then
   echo "veth-wan-op ya existe; no se reutiliza una interfaz preexistente."
   exit 1
@@ -170,25 +183,27 @@ sudo ip link set veth-wan-op up
 if ! sudo ip netns exec OnPremise ip route show default | grep -q 'via 192.168.100.2.*veth-op-wan'; then
   sudo ip netns exec OnPremise ip route add default via 192.168.100.2 && touch /tmp/lab13-onprem-default.added
 fi
-if ! sudo ip netns exec OnPremise iptables -t nat -C POSTROUTING -o veth-op-wan -j MASQUERADE; then
+if ! sudo ip netns exec OnPremise iptables -t nat -C POSTROUTING -o veth-op-wan -j MASQUERADE 2>/dev/null; then
   sudo ip netns exec OnPremise iptables -t nat -A POSTROUTING -o veth-op-wan -j MASQUERADE && touch /tmp/lab13-onprem-nat.added
 fi
 
-# El host reenvía y traduce hacia la red real (cambia eth0 por tu interfaz de salida).
+# El host reenvía y traduce hacia la red real; la interfaz se guarda para que la reversión use la misma.
 # El valor original de ip_forward y la creación de la regla NAT quedan registrados para revertirlos.
+echo "$WAN_IF" > /tmp/lab13-wan_if
 if [ ! -e /tmp/lab13-ip_forward.orig ]; then
   sudo sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab13-ip_forward.orig >/dev/null
 fi
 sudo sysctl -w net.ipv4.ip_forward=1
-if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE; then
-  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE && touch /tmp/lab13-host-nat.added
+if ! sudo iptables -t nat -C POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+  sudo iptables -t nat -A POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab13-host-nat.added
 fi
-if ! sudo iptables -C FORWARD -i veth-wan-op -o eth0 -s 192.168.100.0/24 -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i veth-wan-op -o eth0 -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab13-forward-out.added
+if ! sudo iptables -C FORWARD -i veth-wan-op -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i veth-wan-op -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT && touch /tmp/lab13-forward-out.added
 fi
-if ! sudo iptables -C FORWARD -i eth0 -o veth-wan-op -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i eth0 -o veth-wan-op -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab13-forward-in.added
+if ! sudo iptables -C FORWARD -i "$WAN_IF" -o veth-wan-op -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+  sudo iptables -I FORWARD 1 -i "$WAN_IF" -o veth-wan-op -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab13-forward-in.added
 fi
+)
 ```
 
 ### Paso 4: Herramientas básicas de diagnóstico
@@ -225,6 +240,8 @@ sudo ip netns exec NOC mtr -n -r -c 10 10.100.1.10
 Las capturas se guardan en `/tmp/lab13/` (el `/tmp` real: los namespaces no aíslan archivos).
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ -e /tmp/lab13 ]; then
   if [ -f /tmp/lab13/.networking-lab-owned ]; then
     echo "Existe una ejecución anterior del laboratorio 13; ejecuta su limpieza antes de repetirlo."
@@ -246,6 +263,7 @@ sudo ip netns exec NOC tcpdump -i veth-noc -n -c 5 'host 10.0.0.10 and port 8080
 # -Z root: en Debian/Ubuntu tcpdump baja privilegios al usuario «tcpdump» y podría no poder escribir en /tmp/lab13
 sudo ip netns exec NOC tcpdump -i veth-noc -n -c 20 -Z root -w /tmp/lab13/captura.pcap
 sudo tcpdump -r /tmp/lab13/captura.pcap -n
+)
 ```
 
 ### Paso 7: Análisis de rendimiento con iperf3
@@ -298,6 +316,7 @@ chmod 600 /tmp/lab13/*.key
 
 cat > /tmp/lab13/siem.conf << 'EOF'
 global(
+  net.enableDNS="off"
   DefaultNetstreamDriver="gtls"
   DefaultNetstreamDriverCAFile="/tmp/lab13/ca.pem"
   DefaultNetstreamDriverCertFile="/tmp/lab13/siem.crt"
@@ -315,7 +334,7 @@ EOF
 sudo ip netns exec SIEM sh -c 'rsyslogd -n -f /tmp/lab13/siem.conf -i /tmp/lab13/siem.pid >/tmp/lab13/rsyslog.out 2>&1 </dev/null &' 
 ```
 
-El colector acepta UDP/514 y TCP/514 para comparar transporte sin cifrado. `logger -d` usa UDP; `logger -T` usa TCP:
+El colector acepta UDP/514 y TCP/514 para comparar transporte sin cifrado. `logger -d` usa UDP; `logger -T` usa TCP. La opción `net.enableDNS="off"` de la configuración evita que `rsyslog` haga una consulta DNS inversa por cada conexión entrante: en un *namespace* sin DNS alcanzable cada consulta espera varios segundos y los mensajes por TCP o TLS tardarían en aparecer en el registro:
 
 ```bash
 sudo ip netns exec NOC logger -n 10.0.0.200 -P 514 -d -t noc "syslog UDP: enlace hacia la nube con perdida"
@@ -341,6 +360,7 @@ TCP por sí solo no cifra ni autentica. Para el canal TLS, el SIEM presenta `sie
 ```bash
 cat > /tmp/lab13/noc-tls.conf <<'EOF'
 global(
+  net.enableDNS="off"
   DefaultNetstreamDriver="gtls"
   DefaultNetstreamDriverCAFile="/tmp/lab13/ca.pem"
   DefaultNetstreamDriverCertFile="/tmp/lab13/noc.crt"
@@ -619,9 +639,17 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
   fi
 
   # 4. Restaurar reglas y sysctl del host solo si este laboratorio los añadió.
-  if [ -f /tmp/lab13-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab13-host-nat.added; fi
-  if [ -f /tmp/lab13-forward-out.added ]; then sudo iptables -D FORWARD -i veth-wan-op -o eth0 -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab13-forward-out.added; fi
-  if [ -f /tmp/lab13-forward-in.added ]; then sudo iptables -D FORWARD -i eth0 -o veth-wan-op -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab13-forward-in.added; fi
+  # Reglas del host: se retiran con la interfaz que se guardó al crearlas.
+  WAN_IF=$(cat /tmp/lab13-wan_if 2>/dev/null)
+  if [ -z "$WAN_IF" ] && { [ -f /tmp/lab13-host-nat.added ] || [ -f /tmp/lab13-forward-out.added ] || [ -f /tmp/lab13-forward-in.added ]; }; then
+    echo "No se encontró /tmp/lab13-wan_if: revisa y retira a mano las reglas de Lab13 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+  fi
+  if [ -n "$WAN_IF" ]; then
+    if [ -f /tmp/lab13-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 192.168.100.0/24 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab13-host-nat.added; fi
+    if [ -f /tmp/lab13-forward-out.added ]; then sudo iptables -D FORWARD -i veth-wan-op -o "$WAN_IF" -s 192.168.100.0/24 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab13-forward-out.added; fi
+    if [ -f /tmp/lab13-forward-in.added ]; then sudo iptables -D FORWARD -i "$WAN_IF" -o veth-wan-op -d 192.168.100.0/24 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab13-forward-in.added; fi
+    rm -f /tmp/lab13-wan_if
+  fi
   if [ -f /tmp/lab13-ip_forward.orig ]; then sudo sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab13-ip_forward.orig)"; rm -f /tmp/lab13-ip_forward.orig; fi
 
   if [ "$(cat /sys/class/net/veth-wan-op/ifalias 2>/dev/null)" = networking-lab-lab-13 ]; then sudo ip link del veth-wan-op; fi

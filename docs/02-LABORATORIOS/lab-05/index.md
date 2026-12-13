@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 05 · CONMUTACIÓN Y SEGMENTACIÓN DE RED"
-description: "Laboratorio 05 de NETWORKING Lab — Conmutación y Segmentación de Red."
+description: 'Conmutación y Segmentación de Red: VLAN, switching, dominios de broadcast, trunk 802.1Q, subinterfaces, router-on-a-stick y filtrado entre redes.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 05</p>

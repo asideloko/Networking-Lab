@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 08 · SEGURIDAD EN REDES"
-description: "Laboratorio 08 de NETWORKING Lab — Seguridad en Redes."
+description: 'Seguridad en Redes: firewall con iptables, listas de control de acceso (ACL), DMZ, SSH, autenticación de servidores, certificados digitales y TLS.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 08</p>

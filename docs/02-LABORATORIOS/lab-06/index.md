@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 06 · ENRUTAMIENTO Y CONECTIVIDAD ENTRE REDES"
-description: "Laboratorio 06 de NETWORKING Lab — Enrutamiento y Conectividad entre Redes."
+description: 'Enrutamiento y Conectividad entre Redes: routing IPv4, rutas estáticas, rutas por defecto, rutas de respaldo, tablas de enrutamiento y túneles GRE.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 06</p>

@@ -72,6 +72,8 @@ Queda un router con LAN (`Host1` y `Host2`), DMZ y salida al host, y una guía d
 Este paso solo retira los cuatro namespaces de la topología de Lab14, sus dos namespaces opcionales de policy routing y sus enlaces marcados. No elimina recursos de otros laboratorios: en particular, conserva `veth-wan-op` de Lab13 y cualquier bridge compartido.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 NS_LAB="Router Host1 Host2 ServidorDMZ GW_A GW_B"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
@@ -97,6 +99,7 @@ for f in /sys/class/net/*/ifalias; do
   sudo ip link del "$dev" 2>/dev/null || true
 done
 if [ -f /tmp/lab14/.networking-lab-lab-14 ]; then sudo rm -rf /tmp/lab14; fi
+)
 ```
 
 sudo apt-get install -y ethtool traceroute tcpdump netcat-openbsd nftables conntrack
@@ -186,19 +189,27 @@ sudo ip netns exec Router ip route show
 sudo ip netns exec Router iptables -t nat -A POSTROUTING -o veth-r-wan -j MASQUERADE
 
 # (Opcional, para salir de verdad a Internet) El host reenvía y traduce.
-# Cambia eth0 por tu interfaz de salida. El valor original de ip_forward y la creación de la regla NAT quedan registrados para revertirlos:
-if [ ! -e /tmp/lab14-ip_forward.orig ]; then
-  sudo sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab14-ip_forward.orig >/dev/null
-fi
-sudo sysctl -w net.ipv4.ip_forward=1
-if ! sudo iptables -C FORWARD -i veth-wan-r -o eth0 -s 203.0.113.0/30 -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i veth-wan-r -o eth0 -s 203.0.113.0/30 -j ACCEPT && touch /tmp/lab14-forward-out.added
-fi
-if ! sudo iptables -C FORWARD -i eth0 -o veth-wan-r -d 203.0.113.0/30 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; then
-  sudo iptables -I FORWARD 1 -i eth0 -o veth-wan-r -d 203.0.113.0/30 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab14-forward-in.added
-fi
-if ! sudo iptables -t nat -C POSTROUTING -s 203.0.113.0/30 -o eth0 -j MASQUERADE; then
-  sudo iptables -t nat -A POSTROUTING -s 203.0.113.0/30 -o eth0 -j MASQUERADE && touch /tmp/lab14-host-nat.added
+# La interfaz real de salida (eth0, enp0s3, wlan0, tun0…) se detecta y se guarda para que la reversión use la misma.
+# El valor original de ip_forward y la creación de las reglas quedan registrados para revertirlos:
+WAN_IF=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+if [ -z "$WAN_IF" ]; then
+  echo "El host no tiene ruta hacia Internet (ip route get 8.8.8.8): se omite la salida real; el resto del laboratorio funciona igual."
+else
+  echo "Interfaz de salida del host: $WAN_IF"
+  echo "$WAN_IF" > /tmp/lab14-wan_if
+  if [ ! -e /tmp/lab14-ip_forward.orig ]; then
+    sudo sysctl -n net.ipv4.ip_forward | sudo tee /tmp/lab14-ip_forward.orig >/dev/null
+  fi
+  sudo sysctl -w net.ipv4.ip_forward=1
+  if ! sudo iptables -C FORWARD -i veth-wan-r -o "$WAN_IF" -s 203.0.113.0/30 -j ACCEPT 2>/dev/null; then
+    sudo iptables -I FORWARD 1 -i veth-wan-r -o "$WAN_IF" -s 203.0.113.0/30 -j ACCEPT && touch /tmp/lab14-forward-out.added
+  fi
+  if ! sudo iptables -C FORWARD -i "$WAN_IF" -o veth-wan-r -d 203.0.113.0/30 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null; then
+    sudo iptables -I FORWARD 1 -i "$WAN_IF" -o veth-wan-r -d 203.0.113.0/30 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && touch /tmp/lab14-forward-in.added
+  fi
+  if ! sudo iptables -t nat -C POSTROUTING -s 203.0.113.0/30 -o "$WAN_IF" -j MASQUERADE 2>/dev/null; then
+    sudo iptables -t nat -A POSTROUTING -s 203.0.113.0/30 -o "$WAN_IF" -j MASQUERADE && touch /tmp/lab14-host-nat.added
+  fi
 fi
 ```
 
@@ -262,6 +273,8 @@ El `ping` a `10.0.2.1` demuestra que la ruta y el siguiente salto funcionan, per
 Se arrancan dos servicios de prueba en Host1 y se establece una conexión desde Host2:
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if [ -e /tmp/lab14 ]; then echo "/tmp/lab14 ya existe; ejecuta limpieza."; exit 1; fi
 mkdir -p /tmp/lab14; touch /tmp/lab14/.networking-lab-lab-14
 sudo ip netns exec Host1 sh -c 'nc -lk -p 9000 >/dev/null 2>&1 </dev/null & echo $! > /tmp/lab14/nc9000.pid'
@@ -269,10 +282,12 @@ sudo ip netns exec Host1 sh -c 'nc -lk -p 8443 >/dev/null 2>&1 </dev/null & echo
 mkfifo /tmp/lab14/nc-input
 sudo ip netns exec Host2 sh -c 'sleep 300 > /tmp/lab14/nc-input & echo $! > /tmp/lab14/sleep.pid; nc 10.0.0.10 9000 < /tmp/lab14/nc-input >/dev/null 2>&1 & echo $! > /tmp/lab14/nc-client.pid'
 
+sleep 1                                            # deja que el cliente de Host2 establezca la conexión
 sudo ip netns exec Host1 ss -tln                    # puertos TCP a la escucha
 sudo ip netns exec Host1 ss -tlnp                   # ... con el proceso dueño
 sudo ip netns exec Host1 ss -tn state established   # conexiones establecidas (verás la de Host2)
-sudo ip netns exec Host1 ss -tn dport = :9000       # filtrar por puerto
+sudo ip netns exec Host1 ss -tn sport = :9000       # filtrar por puerto local (en el servidor); en Host2 sería dport = :9000
+)
 ```
 
 `ss` muestra los sockets **del namespace en el que se ejecuta**. Una conexión TCP solo aparece en los equipos que son sus **extremos**: un router que simplemente **reenvía** tráfico entre sus interfaces **no aparece como extremo** (para él los paquetes pasan, no terminan en un socket; puede verse el seguimiento de la conexión con `conntrack`, no con `ss`).
@@ -369,9 +384,17 @@ if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
   for ns in Router Host1 Host2 ServidorDMZ GW_A GW_B; do
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
-  if [ -f /tmp/lab14-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 203.0.113.0/30 -o eth0 -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab14-host-nat.added; fi
-  if [ -f /tmp/lab14-forward-out.added ]; then sudo iptables -D FORWARD -i veth-wan-r -o eth0 -s 203.0.113.0/30 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab14-forward-out.added; fi
-  if [ -f /tmp/lab14-forward-in.added ]; then sudo iptables -D FORWARD -i eth0 -o veth-wan-r -d 203.0.113.0/30 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab14-forward-in.added; fi
+  # Reglas del host: se retiran con la interfaz que se guardó al crearlas.
+  WAN_IF=$(cat /tmp/lab14-wan_if 2>/dev/null)
+  if [ -z "$WAN_IF" ] && { [ -f /tmp/lab14-host-nat.added ] || [ -f /tmp/lab14-forward-out.added ] || [ -f /tmp/lab14-forward-in.added ]; }; then
+    echo "No se encontró /tmp/lab14-wan_if: revisa y retira a mano las reglas de Lab14 (iptables -t nat -S POSTROUTING; iptables -S FORWARD)."
+  fi
+  if [ -n "$WAN_IF" ]; then
+    if [ -f /tmp/lab14-host-nat.added ]; then sudo iptables -t nat -D POSTROUTING -s 203.0.113.0/30 -o "$WAN_IF" -j MASQUERADE 2>/dev/null || true; rm -f /tmp/lab14-host-nat.added; fi
+    if [ -f /tmp/lab14-forward-out.added ]; then sudo iptables -D FORWARD -i veth-wan-r -o "$WAN_IF" -s 203.0.113.0/30 -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab14-forward-out.added; fi
+    if [ -f /tmp/lab14-forward-in.added ]; then sudo iptables -D FORWARD -i "$WAN_IF" -o veth-wan-r -d 203.0.113.0/30 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true; rm -f /tmp/lab14-forward-in.added; fi
+    rm -f /tmp/lab14-wan_if
+  fi
   if [ -f /tmp/lab14-ip_forward.orig ]; then sudo sysctl -w net.ipv4.ip_forward="$(cat /tmp/lab14-ip_forward.orig)"; rm -f /tmp/lab14-ip_forward.orig; fi
   if [ "$(cat /sys/class/net/veth-wan-r/ifalias 2>/dev/null)" = networking-lab-lab-14 ]; then sudo ip link del veth-wan-r; fi
   for f in /sys/class/net/*/ifalias; do
@@ -529,6 +552,8 @@ Sobre `veth`, `ethtool` puede mostrar información limitada del dispositivo virt
 Esta prueba crea dos siguientes saltos aislados dentro de namespaces; no modifica `/etc/iproute2/rt_tables` ni el enrutamiento del host. Las tablas 101 y 102 existen solo dentro de `Router` y se eliminan con ese namespace.
 
 ```bash
+(
+# Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 for ns in GW_A GW_B; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then echo "$ns ya existe; ejecuta limpieza antes de repetir."; exit 1; fi
 done
@@ -545,25 +570,26 @@ sudo ip link add veth-r-gwb type veth peer name veth-gwb-r
 sudo ip link set veth-r-gwb alias networking-lab-lab-14
 sudo ip link set veth-gwb-r alias networking-lab-lab-14
 sudo ip link set veth-r-gwb netns Router; sudo ip link set veth-gwb-r netns GW_B
-sudo ip netns exec Router ip addr add 203.0.113.1/30 dev veth-r-gwb
-sudo ip netns exec GW_B ip addr add 203.0.113.2/30 dev veth-gwb-r
+sudo ip netns exec Router ip addr add 192.0.2.1/30 dev veth-r-gwb
+sudo ip netns exec GW_B ip addr add 192.0.2.2/30 dev veth-gwb-r
 sudo ip netns exec Router ip link set veth-r-gwb up; sudo ip netns exec GW_B ip link set veth-gwb-r up
 
 sudo ip netns exec Router ip route add 10.0.0.0/24 dev br-lan table 101
 sudo ip netns exec Router ip route add 198.51.100.0/30 dev veth-r-gwa table 101
 sudo ip netns exec Router ip route add default via 198.51.100.2 dev veth-r-gwa table 101
 sudo ip netns exec Router ip route add 10.0.0.0/24 dev br-lan table 102
-sudo ip netns exec Router ip route add 203.0.113.0/30 dev veth-r-gwb table 102
-sudo ip netns exec Router ip route add default via 203.0.113.2 dev veth-r-gwb table 102
+sudo ip netns exec Router ip route add 192.0.2.0/30 dev veth-r-gwb table 102
+sudo ip netns exec Router ip route add default via 192.0.2.2 dev veth-r-gwb table 102
 sudo ip netns exec Router ip rule add pref 100 from 10.0.0.10/32 table 101
 sudo ip netns exec Router ip rule add pref 110 from 10.0.0.20/32 table 102
 
 sudo ip netns exec Router ip rule show
 sudo ip netns exec Router ip route get 198.51.100.10 from 10.0.0.10
-sudo ip netns exec Router ip route get 203.0.113.10 from 10.0.0.20
+sudo ip netns exec Router ip route get 192.0.2.10 from 10.0.0.20
+)
 ```
 
-El primer origen debe seleccionar la tabla 101 y el gateway `198.51.100.2`; el segundo, la tabla 102 y `203.0.113.2`. `ip route get` demuestra la decisión local de selección, no conectividad a Internet: los namespaces `GW_A` y `GW_B` son siguientes saltos didácticos, no proveedores externos.
+El primer origen debe seleccionar la tabla 101 y el gateway `198.51.100.2`; el segundo, la tabla 102 y `192.0.2.2`. `GW_B` usa su propio enlace `192.0.2.0/30` (TEST-NET-1) y no la subred WAN de arriba: reutilizar `203.0.113.0/30` dejaría al router con la misma dirección en dos interfaces y `203.0.113.2` saldría por la WAN real. `ip route get` demuestra la decisión local de selección, no conectividad a Internet: los namespaces `GW_A` y `GW_B` son siguientes saltos didácticos, no proveedores externos.
 
 Reversión de la prueba (antes de borrar `Router`):
 

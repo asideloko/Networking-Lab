@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 10 · INFRAESTRUCTURA WAN Y CORE"
-description: "Laboratorio 10 de NETWORKING Lab — Infraestructura WAN y Core."
+description: 'Infraestructura WAN y Core: redes WAN, arquitectura de proveedores, routers PE y P, núcleo de red, rutas alternativas, ECMP, MPLS y SD-WAN.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 10</p>
