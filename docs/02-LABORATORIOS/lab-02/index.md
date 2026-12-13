@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 02 · TRANSMISIÓN DE DATOS Y CAPA FÍSICA"
-description: 'Transmisión de Datos y Capa Física: transmisión de datos, señales, bits, codificación, modulación, NAT, reenvío IPv4, latencia y rendimiento de red.'
+description: "Laboratorio 02 de NETWORKING Lab — Transmisión de Datos y Capa Física."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 02</p>
@@ -113,7 +113,7 @@ Un bit es una unidad de información. Un símbolo es un estado de señal transmi
 - **Atenuación:** la señal pierde potencia al propagarse; suele aumentar con la frecuencia y la longitud del cable.
 - **Ruido e interferencia:** ruido térmico, interferencia electromagnética y diafonía (*crosstalk*) alteran la señal recibida.
 - **SNR:** relación entre potencia de señal y potencia de ruido; se expresa habitualmente en dB. Una SNR menor aumenta la probabilidad de error si el sistema no puede compensarla.
-- **BER:** proporción de bits recibidos incorrectamente. La codificación y [FEC](https://www.rfc-editor.org/rfc/rfc3031) pueden corregir parte de los errores, pero no hacen ilimitada la capacidad del medio.
+- **BER:** proporción de bits recibidos incorrectamente. La codificación y la corrección de errores hacia adelante (*FEC*, de *Forward Error Correction*) pueden corregir parte de los errores, pero no hacen ilimitada la capacidad del medio.
 - **Autonegociación y dúplex:** los extremos acuerdan velocidad y modo. Un desajuste de dúplex puede producir colisiones, errores y rendimiento asimétrico; no se corrige aumentando la [MTU](https://www.rfc-editor.org/rfc/rfc1191).
 
 ### MTU, trama y rendimiento útil

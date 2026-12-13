@@ -63,8 +63,8 @@ La narrativa de Networking SecOps continúa siempre; los recursos técnicos no t
 | 01 | Ninguna | Inicial |
 | 02 | Usa `cliente1`, `cliente2` y el `router` del 01 | Continuación |
 | 03 | Requiere el 02 funcionando y elimina el bridge del `router` | Modificación |
-| 04 | Comprueba el estado previo y crea su propia topología tras limpiar nombres coincidentes | Escenario nuevo |
-| 05 | No continúa el 04; limpia solo Lab05 | Escenario independiente |
+| 04 | Comprueba el estado previo y crea su propia topología tras limpiar nombres coincidentes; si vienes del 02, revierte antes el host de ese laboratorio | Escenario nuevo |
+| 05 | No continúa el 04: revierte antes el 04; limpia solo Lab05 | Escenario independiente |
 | 06 | Tres routers nuevos; no vuelve a montar las VLAN del 05 | Escenario nuevo |
 | 07 | Requiere el 06 funcionando | Continuación |
 | 08 | Requiere el 07 funcionando; añade DMZ y seguridad | Continuación (extiende) |
@@ -103,13 +103,15 @@ No se debe interpretar una salida de ejemplo como garantía de que el comando pr
 - Los pasos se ejecutan en el orden indicado. Una verificación no se adelanta si el recurso que consulta todavía no está creado o configurado.
 - Antes de repetir un laboratorio conviene revisar su sección de limpieza y confirmar que no quedan recursos de una ejecución anterior.
 - Los comandos de limpieza globales no sustituyen a la limpieza selectiva del laboratorio.
+- Los bloques de comprobación que van entre paréntesis `( … )` se ejecutan en un subshell: así, si una comprobación falla, `exit` termina solo ese bloque y no cierra tu sesión de superusuario.
+- La interfaz por la que el host sale a Internet no siempre se llama `eth0`: los laboratorios que modifican el host la detectan con `ip route get 8.8.8.8` y la guardan para usar la misma al revertir.
 
 ## 5. Requisitos y preparación
 
 - Linux en una máquina virtual, WSL2 compatible o equipo de pruebas con privilegios de superusuario.
 - Conocimientos básicos de Linux: abrir una terminal, ejecutar comandos y manejar archivos y permisos. No se presupone dominio previo de conmutación, enrutamiento, subredes, VPN ni arquitectura empresarial; cada laboratorio explica o remite a los conceptos de red que necesita. El laboratorio 15 es integrador y presupone lo aprendido en los anteriores.
-- Herramientas comunes: `sudo apt install tcpdump traceroute iperf3 dnsutils curl`. Cada laboratorio declara paquetes adicionales.
-- Algunos escenarios requieren módulos del kernel: `8021q` (05 y 11), `ip_gre` (06 y 09) y `wireguard`, `esp4`/`xfrm_user` y `tun` (09). El laboratorio 15 utiliza `frr`, `keepalived` y `dnsmasq-base`.
+- Herramientas comunes: `sudo apt install iproute2 iptables tcpdump traceroute iperf3 bind9-dnsutils curl ethtool conntrack netcat-openbsd`. Cada laboratorio declara paquetes adicionales.
+- Algunos escenarios requieren módulos del kernel: `8021q` (05 y 11), `ip_gre` (06 y 09) y `wireguard`, `esp4`/`xfrm_user` y `tun` (09). El laboratorio 15 utiliza `openvswitch-switch` (módulo `openvswitch`), `frr`, `keepalived` y `dnsmasq-base`.
 - El laboratorio 10 presenta MPLS a nivel conceptual; no requiere `mpls_router`.
 
 !!! warning "Entorno de práctica"
@@ -125,7 +127,7 @@ Un *namespace* aísla la pila de red que se ejecuta dentro de él, pero **no aí
 - Módulos del kernel cargados y servicios iniciados.
 - Procesos auxiliares que puedan permanecer activos tras cerrar la terminal.
 
-Los pasos que modifican el host se identifican en el laboratorio mediante el aviso **«Cambio en el host»** y deben tener una sección de reversión. Antes de modificar un valor global, registra su estado original; restáuralo al terminar, en lugar de asumir un valor predeterminado.
+Los pasos que modifican el host se identifican en el laboratorio mediante el aviso **«Cambio en el host»** y deben tener una sección de reversión. Antes de modificar un valor global, registra su estado original; restáuralo al terminar, en lugar de asumir un valor predeterminado. Si encadenas laboratorios que modifican el host (por ejemplo 07 y 08), revierte en orden inverso al que los ejecutaste: cada reversión restaura el valor que encontró.
 
 Como comprobación inicial orientativa:
 

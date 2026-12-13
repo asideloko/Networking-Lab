@@ -31,6 +31,19 @@
   function esc(s) { return s.replace(/[&<>]/g, function (m) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m]; }); }
   var PROMPT = "Networking@SecOpsMX ~ $ ";
 
+  /* Texto que copia el botón: quita los comentarios sueltos, pero conserva las líneas «#» dentro de un heredoc
+     (por ejemplo el #!/usr/bin/env bash de un script que se crea con cat), porque forman parte del archivo. */
+  function comandosCopiables(lines) {
+    var out = [], fin = null, m;
+    lines.forEach(function (l) {
+      if (fin !== null) { out.push(l); if (l.trim() === fin) fin = null; return; }
+      if (/^\s*#/.test(l)) return;
+      out.push(l);
+      m = /(^|[^<])<<-?\s*['"]?(\w+)['"]?/.exec(l);
+      if (m) fin = m[2];
+    });
+    return out.join("\n");
+  }
   function buildTerm(block, idx) {
     var code = $("pre code", block);
     if (!code) return;
@@ -106,7 +119,7 @@
     term._stop = function () { run++; clearTimeout(timer); };
 
     btn("copy", "Copiar comandos", function (b) {
-      var txt = lines.filter(function (l) { return !/^\s*#/.test(l); }).join("\n");
+      var txt = comandosCopiables(lines);
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(function () {
         var t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e) {} t.remove();
       });
