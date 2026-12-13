@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 04 · DIRECCIONAMIENTO IP Y SUBREDES"
-description: "Laboratorio 04 de NETWORKING Lab — Direccionamiento IP y Subredes."
+description: 'Direccionamiento IP y Subredes: IPv4, CIDR, máscaras de red, subnetting, VLSM, rangos de direcciones, gateways y enrutamiento entre subredes.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 04</p>

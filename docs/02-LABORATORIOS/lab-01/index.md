@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 01 · FUNDAMENTOS DE REDES Y ENCAPSULACIÓN"
-description: "Laboratorio 01 de NETWORKING Lab — Fundamentos de Redes y Encapsulación."
+description: 'Fundamentos de Redes y Encapsulación: redes LAN, modelo OSI, Ethernet, direcciones MAC e IP, ARP, ICMP, bridges Linux y network namespaces.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 01</p>

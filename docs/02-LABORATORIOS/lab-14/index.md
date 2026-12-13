@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 14 · HERRAMIENTAS LINUX AVANZADAS"
-description: "Laboratorio 14 de NETWORKING Lab — Herramientas Linux Avanzadas."
+description: 'Herramientas Linux Avanzadas: administración de redes Linux, iproute2, ip, ss, conntrack, nftables, ethtool, tcpdump y diagnóstico de interfaces y conexiones.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 14</p>

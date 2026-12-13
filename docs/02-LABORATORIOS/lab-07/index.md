@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 07 · PROTOCOLOS Y SERVICIOS DE RED"
-description: "Laboratorio 07 de NETWORKING Lab — Protocolos y Servicios de Red."
+description: 'Protocolos y Servicios de Red: DNS, DHCP, dnsmasq, NAT/PAT, TCP, UDP, MSS, MTU y configuración automática de clientes de red.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 07</p>

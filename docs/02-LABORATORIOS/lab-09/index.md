@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 09 · VPN Y TUNELIZACIÓN"
-description: "Laboratorio 09 de NETWORKING Lab — VPN y Tunelización."
+description: 'VPN y Tunelización: GRE, IPsec, ESP, OpenVPN, WireGuard, encapsulación, autenticación, cifrado y conexiones seguras entre redes.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 09</p>

@@ -1,6 +1,6 @@
 ---
 title: "NETWORKING LAB"
-description: "Laboratorios de ejercicios y simulación práctica en redes de computadoras."
+description: "Laboratorios complementarios de NETWORKING — Fundamentos, Arquitecturas y Despliegue Práctico: de la teoría a la práctica."
 hide:
   - toc
 ---

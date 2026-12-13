@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 11 · ARQUITECTURA DE RED EMPRESARIAL"
-description: "Laboratorio 11 de NETWORKING Lab — Arquitectura de Red Empresarial."
+description: 'Arquitectura de Red Empresarial: diseño jerárquico Core-Distribución-Acceso, redundancia, firewall perimetral, segmentación de red y DMZ.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 11</p>

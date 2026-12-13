@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 03 · COMPONENTES DE RED Y CONMUTACIÓN"
-description: "Laboratorio 03 de NETWORKING Lab — Componentes de Red y Conmutación."
+description: 'Componentes de Red y Conmutación: switches, bridges Linux, Ethernet, direcciones MAC, tablas de aprendizaje, reenvío de tramas, MTU y network namespaces.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 03</p>

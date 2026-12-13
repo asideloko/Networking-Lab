@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 15 · IMPLEMENTACIÓN PRÁCTICA INTEGRAL"
-description: "Laboratorio 15 de NETWORKING Lab — Implementación Práctica Integral."
+description: 'Implementación Práctica Integral: redes multisede, direccionamiento VLSM, routing estático, OSPF con FRRouting, nftables, NAT, DHCP, DNS y redundancia VRRP.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 15</p>

@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 12 · ARQUITECTURAS MODERNAS DE RED"
-description: "Laboratorio 12 de NETWORKING Lab — Arquitecturas Modernas de Red."
+description: 'Arquitecturas Modernas de Red: redes híbridas, VPC, conectividad nube-sede, ZTNA, control de acceso por aplicación y microsegmentación.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 12</p>

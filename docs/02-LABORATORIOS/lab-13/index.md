@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 13 · MONITOREO Y DIAGNÓSTICO DE REDES"
-description: "Laboratorio 13 de NETWORKING Lab — Monitoreo y Diagnóstico de Redes."
+description: 'Monitoreo y Diagnóstico de Redes: NOC, SIEM, monitoreo de red, análisis de tráfico, registros, ping, traceroute, tcpdump e iperf3.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 13</p>

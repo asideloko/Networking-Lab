@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 02 · TRANSMISIÓN DE DATOS Y CAPA FÍSICA"
-description: "Laboratorio 02 de NETWORKING Lab — Transmisión de Datos y Capa Física."
+description: 'Transmisión de Datos y Capa Física: transmisión de datos, señales, bits, codificación, modulación, NAT, reenvío IPv4, latencia y rendimiento de red.'
 ---
 
 <p class="tema-eyebrow">LABORATORIO 02</p>
