@@ -474,6 +474,8 @@ Por eso la reconvergencia del apartado siguiente es rápida **aquí**: la interf
 Se baja el enlace principal (A) por ambos extremos y se observa cómo OSPF mueve el tráfico al respaldo sin intervención:
 
 ```bash
+# Garantiza la restauración de los enlaces incluso si la prueba termina por timeout.
+trap 'sudo ip netns exec R1 ip link set veth-r1r2a up; sudo ip netns exec R2 ip link set veth-r2r1a up' EXIT
 sudo ip netns exec R1 ip link set veth-r1r2a down
 sudo ip netns exec R2 ip link set veth-r2r1a down
 # Se espera hasta 40 s; solo se informa éxito si aparece la ruta por el enlace B.
@@ -497,6 +499,7 @@ sudo ip netns exec R1 ip route show 10.0.2.0/24        # ahora por el enlace B (
 sudo ip netns exec suc ping -c 3 10.0.1.10
 sudo ip netns exec R1 ip link set veth-r1r2a up
 sudo ip netns exec R2 ip link set veth-r2r1a up
+trap - EXIT
 ```
 
 **Las rutas antes y después de la caída del enlace A** (R1 hacia la sucursal `10.0.2.0/24`):
@@ -1174,6 +1177,8 @@ VRRP se ejecuta solo en la red de servidores en el escenario descrito. Finanzas,
 ### Prueba 1: Reconvergencia de OSPF
 
 ```bash
+# Garantiza la restauración de los enlaces incluso si la prueba termina por timeout.
+trap 'sudo ip netns exec R1 ip link set veth-r1r2a up; sudo ip netns exec R2 ip link set veth-r2r1a up' EXIT
 sudo ip netns exec R1 ip link set veth-r1r2a down
 sudo ip netns exec R2 ip link set veth-r2r1a down
 # Se espera hasta 40 s; solo se informa éxito si aparece la ruta por el enlace B.
@@ -1197,6 +1202,7 @@ sudo ip netns exec R1 ip route show 10.0.2.0/24
 sudo ip netns exec suc ping -c 3 10.0.1.10
 sudo ip netns exec R1 ip link set veth-r1r2a up
 sudo ip netns exec R2 ip link set veth-r2r1a up
+trap - EXIT
 ```
 
 **Resultado esperado:** la ruta hacia la sucursal pasa del enlace A al B por decisión de OSPF y vuelve al A al restablecerlo.
