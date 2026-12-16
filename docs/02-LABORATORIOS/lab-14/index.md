@@ -69,12 +69,12 @@ Queda un router con LAN (`Host1` y `Host2`), DMZ y salida al host, y una guía d
 
 ### Paso 0: Limpiar ejecuciones anteriores de este laboratorio
 
-Este paso solo retira los cuatro namespaces de la topología de Lab14, sus dos namespaces opcionales de policy routing y sus enlaces marcados. No elimina recursos de otros laboratorios: en particular, conserva `veth-wan-op` de Lab13 y cualquier bridge compartido.
+Este paso solo retira los cuatro namespaces de la topología de Lab14, el namespace `Detras` usado en la Prueba 3, sus dos namespaces opcionales de policy routing y sus enlaces marcados. No elimina recursos de otros laboratorios: en particular, conserva `veth-wan-op` de Lab13 y cualquier bridge compartido.
 
 ```bash
 (
 # Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
-NS_LAB="Router Host1 Host2 ServidorDMZ GW_A GW_B"
+NS_LAB="Router Host1 Host2 ServidorDMZ Detras GW_A GW_B"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
 done)
@@ -371,7 +371,7 @@ for spec in 'nc /tmp/lab14/nc9000.pid 9000' 'nc /tmp/lab14/nc8443.pid 8443' 'nc 
 done
 
 NS_LEFT=0
-for ns in Router Host1 Host2 ServidorDMZ GW_A GW_B; do
+for ns in Router Host1 Host2 ServidorDMZ Detras GW_A GW_B; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
     if [ "$(sudo ip netns exec "$ns" cat /sys/class/net/lo/ifalias 2>/dev/null)" != networking-lab-lab-14 ]; then echo "Se conserva $ns: no tiene marca exclusiva de Lab14."; NS_LEFT=1
     else
@@ -381,7 +381,7 @@ for ns in Router Host1 Host2 ServidorDMZ GW_A GW_B; do
   fi
 done
 if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
-  for ns in Router Host1 Host2 ServidorDMZ GW_A GW_B; do
+  for ns in Router Host1 Host2 ServidorDMZ Detras GW_A GW_B; do
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
   # Reglas del host: se retiran con la interfaz que se guardó al crearlas.
