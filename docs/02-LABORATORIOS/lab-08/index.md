@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 08 · SEGURIDAD EN REDES"
-description: 'Seguridad en Redes: firewall con iptables, listas de control de acceso (ACL), DMZ, SSH, autenticación de servidores, certificados digitales y TLS.'
+description: "Laboratorio 08 de NETWORKING Lab — Seguridad en Redes."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 08</p>
@@ -622,6 +622,22 @@ Es la misma política «denegar por defecto» expresada con la herramienta moder
 ### Prueba 1: SSH restringido a la red de administración
 
 Se sustituye la regla de SSH hacia el servidor web por una que solo acepte el origen `10.0.0.10` (`clienteSede`) y se comprueba que `clienteSucA` ya no puede conectar. (Esa regla comparte `multiport 22,443`: se separa en dos para no perder el acceso HTTPS.) **Efecto esperado:** el intento de SSH desde `clienteSucA` expira, mientras que desde `clienteSede` sigue funcionando y HTTPS no se ve afectado.
+
+```bash
+# Sustituir la regla multiport por dos: SSH solo desde clienteSede y HTTPS para toda la red interna
+sudo ip netns exec firewall iptables -D FORWARD -i veth-fw-lan -o br-dmz -s 10.0.0.0/22 -p tcp -d 10.0.99.10 -m multiport --dports 22,443 -j ACCEPT
+sudo ip netns exec firewall iptables -I FORWARD 1 -i veth-fw-lan -o br-dmz -s 10.0.0.10 -p tcp -d 10.0.99.10 --dport 22 -j ACCEPT
+sudo ip netns exec firewall iptables -I FORWARD 1 -i veth-fw-lan -o br-dmz -s 10.0.0.0/22 -p tcp -d 10.0.99.10 --dport 443 -j ACCEPT
+
+sudo ip netns exec clienteSede nc -zv -w 2 10.0.99.10 22      # conecta
+sudo ip netns exec clienteSucA nc -zv -w 2 10.0.99.10 22      # expira
+sudo ip netns exec clienteSucA nc -zv -w 2 10.0.99.10 443     # HTTPS sigue funcionando
+
+# Restaurar la regla original
+sudo ip netns exec firewall iptables -D FORWARD -i veth-fw-lan -o br-dmz -s 10.0.0.10 -p tcp -d 10.0.99.10 --dport 22 -j ACCEPT
+sudo ip netns exec firewall iptables -D FORWARD -i veth-fw-lan -o br-dmz -s 10.0.0.0/22 -p tcp -d 10.0.99.10 --dport 443 -j ACCEPT
+sudo ip netns exec firewall iptables -I FORWARD 1 -i veth-fw-lan -o br-dmz -s 10.0.0.0/22 -p tcp -d 10.0.99.10 -m multiport --dports 22,443 -j ACCEPT
+```
 
 ### Prueba 2: Bloqueo de ICMP
 

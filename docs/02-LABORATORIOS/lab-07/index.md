@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 07 · PROTOCOLOS Y SERVICIOS DE RED"
-description: 'Protocolos y Servicios de Red: DNS, DHCP, dnsmasq, NAT/PAT, TCP, UDP, MSS, MTU y configuración automática de clientes de red.'
+description: "Laboratorio 07 de NETWORKING Lab — Protocolos y Servicios de Red."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 07</p>
@@ -574,6 +574,18 @@ sudo ip netns exec clienteDHCP dig @10.0.0.5 servidor-interno.secops.local
 ### Prueba 4: NAT desde las sucursales
 
 Se ejecuta `ping -c 2 192.168.100.2` desde `clienteSucB` y se observa en `conntrack -L` cómo R1 traduce el origen `10.0.2.10` a `192.168.100.1`. Sin la ruta por defecto de R3, ese router no sabe reenviar el paquete y el ping falla con `Destination Net Unreachable`.
+
+```bash
+sudo ip netns exec clienteSucB ping -c 2 192.168.100.2
+sudo ip netns exec R1 conntrack -L 2>/dev/null | grep icmp      # el origen 10.0.2.10 aparece traducido a 192.168.100.1
+
+# Sin la ruta por defecto de R3 el ping falla
+sudo ip netns exec R3 ip route del default
+sudo ip netns exec clienteSucB ping -c 2 -W 1 192.168.100.2     # Destination Net Unreachable
+
+# Restaurar la ruta por defecto de R3
+sudo ip netns exec R3 ip route add default via 192.168.2.1
+```
 
 ### Prueba 5: DNS y servicios desde las sucursales
 

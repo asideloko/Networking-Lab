@@ -1,6 +1,6 @@
 ---
 title: "LABORATORIO 06 · ENRUTAMIENTO Y CONECTIVIDAD ENTRE REDES"
-description: 'Enrutamiento y Conectividad entre Redes: routing IPv4, rutas estáticas, rutas por defecto, rutas de respaldo, tablas de enrutamiento y túneles GRE.'
+description: "Laboratorio 06 de NETWORKING Lab — Enrutamiento y Conectividad entre Redes."
 ---
 
 <p class="tema-eyebrow">LABORATORIO 06</p>
@@ -463,6 +463,38 @@ sudo ip netns exec R1 ip route show
 ### Prueba 1: Incorporación de una oficina
 
 Se agrega una cuarta oficina (Sucursal C) con la red `10.0.3.0/24`, conectada a R2. **Efecto esperado:** mientras R1, R2 y R3 no aprendan la red nueva con rutas estáticas (y R2 la de vuelta hacia ellos), la Sucursal C solo alcanza a R2; con las rutas en ambos sentidos todos los clientes se comunican. Cada red nueva obliga a editar las tablas de todos los routers, lo que ilustra por qué las rutas estáticas no escalan.
+
+```bash
+# Sucursal C: red 10.0.3.0/24 conectada a R2 (con las mismas marcas de propiedad del laboratorio)
+sudo ip netns add clienteSucC
+sudo ip netns exec clienteSucC ip link set lo alias networking-lab-owned
+sudo ip link add veth-c4 type veth peer name veth-r2d
+sudo ip link set veth-c4 alias networking-lab-lab-06
+sudo ip link set veth-r2d alias networking-lab-lab-06
+sudo ip link set veth-c4 netns clienteSucC
+sudo ip link set veth-r2d netns R2
+sudo ip netns exec R2 ip addr add 10.0.3.1/24 dev veth-r2d
+sudo ip netns exec R2 ip link set veth-r2d up
+sudo ip netns exec clienteSucC ip addr add 10.0.3.10/24 dev veth-c4
+sudo ip netns exec clienteSucC ip link set veth-c4 up
+sudo ip netns exec clienteSucC ip link set lo up
+sudo ip netns exec clienteSucC ip route add default via 10.0.3.1
+
+# Sin rutas hacia 10.0.3.0/24 en R1 y R3: alcanza a R2, y la ida llega a Sede, pero la vuelta no
+sudo ip netns exec clienteSucC ping -c 2 -W 1 10.0.3.1
+sudo ip netns exec clienteSucC ping -c 2 -W 1 10.0.0.10
+
+# Rutas en ambos sentidos: ahora todos los clientes se comunican
+sudo ip netns exec R1 ip route add 10.0.3.0/24 via 192.168.1.2
+sudo ip netns exec R3 ip route add 10.0.3.0/24 via 192.168.2.1
+sudo ip netns exec clienteSucC ping -c 2 10.0.0.10
+sudo ip netns exec clienteSucC ping -c 2 10.0.2.10
+
+# Retirar la Sucursal C (borrar el namespace elimina el par veth; las rutas se quitan aparte)
+sudo ip netns exec R1 ip route del 10.0.3.0/24 via 192.168.1.2
+sudo ip netns exec R3 ip route del 10.0.3.0/24 via 192.168.2.1
+sudo ip netns del clienteSucC
+```
 
 ### Prueba 2: Comportamiento del TTL
 

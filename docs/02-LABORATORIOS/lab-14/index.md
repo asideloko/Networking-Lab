@@ -266,7 +266,7 @@ sudo ip netns exec Router ip route del 10.0.2.0/24
 sudo ip netns exec Host1 ip link del dum0
 ```
 
-El `ping` a `10.0.2.1` demuestra que la ruta y el siguiente salto funcionan, pero **no** prueba el reenvío: esa dirección pertenece al propio Host1, que la contestaría aunque `ip_forward` valiera 0. Sin una red real detrás de Host1, la ruta se instalaría igualmente (`ip route get` la mostraría), pero un paquete dirigido a otro equipo de `10.0.2.0/24` no tendría adónde ir (véase el Prueba 3).
+El `ping` a `10.0.2.1` demuestra que la ruta y el siguiente salto funcionan, pero **no** prueba el reenvío: esa dirección pertenece al propio Host1, que la contestaría aunque `ip_forward` valiera 0. Sin una red real detrás de Host1, la ruta se instalaría igualmente (`ip route get` la mostraría), pero un paquete dirigido a otro equipo de `10.0.2.0/24` no tendría adónde ir (véase la Prueba 3).
 
 ### Paso 5: ss (sockets)
 
@@ -516,6 +516,36 @@ Se comprueba que la conexión de Paso 5 aparece en **ambos** extremos (Host1 y H
 ### Prueba 3: Reenvío real frente a respuesta local
 
 Se sustituye la interfaz ficticia `dum0` por un namespace `Detras` unido a Host1 con un `veth` (Host1 `10.0.2.1/24`, Detras `10.0.2.50/24`, con ruta por defecto hacia `10.0.2.1`). Se mantiene la ruta del Router hacia `10.0.2.0/24 via 10.0.0.10` y se hace `ping` a `10.0.2.50` con `ip_forward` en 1 y luego en 0 en Host1. **Efecto esperado:** con `ip_forward=1` el ping responde, porque Host1 reenvía el paquete hacia `Detras`; con 0 deja de responder, porque ahora el paquete no termina en Host1 sino que **pasa por él**.
+
+```bash
+# Detras: la red 10.0.2.0/24 queda realmente detrás de Host1 (sustituye a dum0)
+sudo ip netns add Detras
+sudo ip netns exec Detras ip link set lo alias networking-lab-lab-14
+sudo ip link add veth-h1-d type veth peer name veth-d-h1
+sudo ip link set veth-h1-d alias networking-lab-lab-14
+sudo ip link set veth-d-h1 alias networking-lab-lab-14
+sudo ip link set veth-h1-d netns Host1
+sudo ip link set veth-d-h1 netns Detras
+sudo ip netns exec Host1 ip addr add 10.0.2.1/24 dev veth-h1-d
+sudo ip netns exec Host1 ip link set veth-h1-d up
+sudo ip netns exec Detras ip addr add 10.0.2.50/24 dev veth-d-h1
+sudo ip netns exec Detras ip link set veth-d-h1 up
+sudo ip netns exec Detras ip link set lo up
+sudo ip netns exec Detras ip route add default via 10.0.2.1
+sudo ip netns exec Host1 sysctl -w net.ipv4.ip_forward=1
+sudo ip netns exec Router ip route add 10.0.2.0/24 via 10.0.0.10
+
+# Con ip_forward=1 en Host1 el ping responde; con 0 deja de responder; el último valor (1) lo deja como estaba
+for v in 1 0 1; do
+  sudo ip netns exec Host1 sysctl -qw net.ipv4.ip_forward=$v
+  echo "ip_forward en Host1 = $v"
+  sudo ip netns exec Router ping -c 2 -W 1 10.0.2.50
+done
+
+# Retirar Detras y la ruta
+sudo ip netns exec Router ip route del 10.0.2.0/24
+sudo ip netns del Detras
+```
 
 ## Conceptos clave
 

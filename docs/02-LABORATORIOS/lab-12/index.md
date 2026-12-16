@@ -464,7 +464,43 @@ La microsegmentación del Paso 9 equivale, en un proveedor de nube, a **grupos d
 
 ### Prueba 1: Usuario remoto adicional
 
-Se configura un tercer usuario en el broker (`10.8.0.4`) con acceso solo a la base de datos de la nube por el puerto 5432 y se comprueba que los demás usuarios no ganan ese acceso.
+Se configura un tercer usuario en el broker (`10.8.0.4`) con acceso solo a la base de datos de la nube por el puerto 5432 y se comprueba que los demás usuarios no ganan ese acceso. Hacen falta dos reglas: la del broker (que lo deja pasar) y la de la propia base de datos, que solo acepta a EC2 y debe aceptar también ese origen.
+
+```bash
+# Usuario 3 (10.8.0.4), conectado al mismo bridge de usuarios del broker
+sudo ip netns add User3
+sudo ip netns exec User3 ip link set lo alias networking-lab-lab-12
+sudo ip link add veth-user3 type veth peer name veth-bk-u3
+sudo ip link set veth-user3 alias networking-lab-lab-12
+sudo ip link set veth-bk-u3 alias networking-lab-lab-12
+sudo ip link set veth-user3 netns User3
+sudo ip link set veth-bk-u3 netns ZTNA_Broker
+sudo ip netns exec ZTNA_Broker ip link set veth-bk-u3 master br-users
+sudo ip netns exec ZTNA_Broker ip link set veth-bk-u3 up
+sudo ip netns exec User3 ip addr add 10.8.0.4/24 dev veth-user3
+sudo ip netns exec User3 ip link set veth-user3 up
+sudo ip netns exec User3 ip link set lo up
+sudo ip netns exec User3 ip route add default via 10.8.0.1
+
+# Política: el broker lo deja llegar a RDS:5432 y la base acepta ese origen
+sudo ip netns exec ZTNA_Broker iptables -A FORWARD -s 10.8.0.4 -d 10.100.2.10 -p tcp --dport 5432 -j ACCEPT
+sudo ip netns exec RDS_Server iptables -A INPUT -s 10.8.0.4 -p tcp --dport 5432 -j ACCEPT
+
+# Usuario 3: SÍ a la base de datos de la nube; NO a las aplicaciones ni a la base on-premise
+sudo ip netns exec User3 nc -zv -w 2 10.100.2.10 5432
+sudo ip netns exec User3 nc -zv -w 2 10.100.1.10 8080
+sudo ip netns exec User3 nc -zv -w 2 10.0.0.10 8080
+sudo ip netns exec User3 nc -zv -w 2 10.0.0.20 3306
+
+# Los demás usuarios no ganan ese acceso
+sudo ip netns exec User1 nc -zv -w 2 10.100.2.10 5432
+sudo ip netns exec User2 nc -zv -w 2 10.100.2.10 5432
+
+# Retirar el Usuario 3 (borrar el namespace elimina el par veth)
+sudo ip netns exec ZTNA_Broker iptables -D FORWARD -s 10.8.0.4 -d 10.100.2.10 -p tcp --dport 5432 -j ACCEPT
+sudo ip netns exec RDS_Server iptables -D INPUT -s 10.8.0.4 -p tcp --dport 5432 -j ACCEPT
+sudo ip netns del User3
+```
 
 ### Prueba 2: Políticas SASE
 
@@ -541,6 +577,33 @@ Una regla que autoriza `10.8.0.2 → aplicación:8080` demuestra segmentación p
 ### Experimento: por qué una IP no es identidad
 
 Se cambia la IP de un usuario dentro de la topología y la salida muestra que la regla basada en IP deja de coincidir o puede autorizar a otro equipo que use esa dirección. Se registra la regla efectiva y el resultado. Un sistema real necesitaría evidencia adicional (credenciales, certificado de dispositivo y contexto de la sesión) para vincular una sesión con una identidad autenticada.
+
+```bash
+# Antes: User1 (10.8.0.2) llega a la aplicación on-premise y no a la de la nube
+sudo ip netns exec User1 nc -zv -w 2 10.0.0.10 8080
+sudo ip netns exec User1 nc -zv -w 2 10.100.1.10 8080
+
+# 1) Con otra IP la regla deja de coincidir, aunque sea el mismo usuario
+#    (al quitar su única dirección se pierde también la ruta por defecto: se vuelve a crear)
+sudo ip netns exec User1 ip addr del 10.8.0.2/24 dev veth-user1
+sudo ip netns exec User1 ip addr add 10.8.0.9/24 dev veth-user1
+sudo ip netns exec User1 ip route add default via 10.8.0.1
+sudo ip netns exec User1 nc -zv -w 2 10.0.0.10 8080
+
+# 2) Si otro equipo usa la IP de User2 (que se queda sin ella), hereda su autorización a la nube
+sudo ip netns exec User2 ip addr del 10.8.0.3/24 dev veth-user2
+sudo ip netns exec User1 ip addr del 10.8.0.9/24 dev veth-user1
+sudo ip netns exec User1 ip addr add 10.8.0.3/24 dev veth-user1
+sudo ip netns exec User1 ip route add default via 10.8.0.1
+sudo ip netns exec User1 nc -zv -w 2 10.100.1.10 8080
+
+# Restaurar las direcciones originales
+sudo ip netns exec User1 ip addr del 10.8.0.3/24 dev veth-user1
+sudo ip netns exec User1 ip addr add 10.8.0.2/24 dev veth-user1
+sudo ip netns exec User1 ip route add default via 10.8.0.1
+sudo ip netns exec User2 ip addr add 10.8.0.3/24 dev veth-user2
+sudo ip netns exec User2 ip route add default via 10.8.0.1
+```
 
 ### Procesos: eliminar namespaces no siempre detiene servicios
 
