@@ -579,8 +579,16 @@ ip netns exec ventas4 ip link set lo up
 ip netns exec ventas4 ip route add default via 10.0.0.14
 ip netns exec switch ip link set veth-sv4 master br0
 ip netns exec switch ip link set veth-sv4 up
+
+# Ida: a un cliente de Ventas (directo por ARP) y a IT (a través del router)
 ip netns exec ventas4 ping -c 4 10.0.0.1
+ip netns exec ventas4 ping -c 4 10.0.0.17
+# Retorno: desde IT y desde otro cliente de Ventas hacia el cliente nuevo
+ip netns exec it1 ping -c 4 10.0.0.4
+ip netns exec ventas1 ping -c 4 10.0.0.4
 ```
+
+Que el primer `ping` funcione no basta: la comunicación con IT solo queda demostrada si los paquetes también **vuelven**. Los dos últimos `ping` parten de otros equipos hacia `10.0.0.4`, de modo que comprueban que el router y el resto de la red conocen el camino de regreso hacia el cliente nuevo.
 
 ### Prueba 4: VLSM con tres departamentos y dos enlaces
 

@@ -378,6 +378,60 @@ grep -F "syslog TLS mTLS" /tmp/lab13/remote.log
 
 Si el mensaje no aparece, revisa `/tmp/lab13/rsyslog.out` y `/tmp/lab13/noc-tls.out`, la confianza de la CA, los CN `siem.lab`/`noc.lab`, la hora del sistema y que `rsyslog-gnutls` esté instalado. TLS protege el canal y autentica según los certificados; no sustituye controles de autorización, retención ni protección del almacenamiento.
 
+### Pruebas negativas del canal TLS
+
+Que el mensaje llegue con el certificado correcto no demuestra que el canal rechace a quien no debe entrar. Se prueban tres clientes que **no** deben conseguirlo, junto con un cliente de control que sí:
+
+| Caso | Qué se cambia | Quién lo rechaza |
+|------|---------------|------------------|
+| 0 (control) | Certificado `noc.lab` y se exige `siem.lab` | Nadie: el mensaje llega |
+| 1 | Certificado válido de la CA, pero con nombre `intruso.lab` | El SIEM (`PermittedPeer="noc.lab"`) |
+| 2 | Certificado `intruso.lab` firmado por **otra CA** | El SIEM (no confía en esa CA) |
+| 3 | Certificado correcto, pero el cliente exige que el servidor sea `otro.lab` | El propio cliente (el nombre no coincide) |
+
+```bash
+# Certificados del «intruso»: uno con la CA del laboratorio y otro con una CA ajena
+openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab13/ca2.key -out /tmp/lab13/ca2.pem -days 1 -subj "/CN=CA-ajena"
+openssl req -new -newkey rsa:2048 -nodes -keyout /tmp/lab13/intruso.key -out /tmp/lab13/intruso.csr -subj "/CN=intruso.lab"
+openssl x509 -req -in /tmp/lab13/intruso.csr -CA /tmp/lab13/ca.pem -CAkey /tmp/lab13/ca.key -CAcreateserial -out /tmp/lab13/intruso.crt -days 1 -extfile <(printf 'subjectAltName=DNS:intruso.lab\nextendedKeyUsage=clientAuth\n')
+openssl x509 -req -in /tmp/lab13/intruso.csr -CA /tmp/lab13/ca2.pem -CAkey /tmp/lab13/ca2.key -CAcreateserial -out /tmp/lab13/intruso-ca2.crt -days 1 -extfile <(printf 'subjectAltName=DNS:intruso.lab\nextendedKeyUsage=clientAuth\n')
+chmod 600 /tmp/lab13/*.key
+
+# Lanza un cliente rsyslog por caso: id, puerto UDP local, certificado, clave y nombre que exige del servidor
+cliente_tls() {
+  cat > /tmp/lab13/neg$1.conf <<EOF
+global(
+  net.enableDNS="off"
+  DefaultNetstreamDriver="gtls"
+  DefaultNetstreamDriverCAFile="/tmp/lab13/ca.pem"
+  DefaultNetstreamDriverCertFile="$3"
+  DefaultNetstreamDriverKeyFile="$4"
+)
+module(load="imudp")
+input(type="imudp" port="$2" address="127.0.0.1")
+action(type="omfwd" target="10.0.0.200" port="6514" protocol="tcp" StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="x509/name" StreamDriverPermittedPeers="$5" action.resumeRetryCount="0")
+EOF
+  sudo ip netns exec NOC sh -c "rsyslogd -n -f /tmp/lab13/neg$1.conf -i /tmp/lab13/neg$1.pid >/tmp/lab13/neg$1.out 2>&1 </dev/null &"
+  sleep 1
+  sudo ip netns exec NOC logger -n 127.0.0.1 -P $2 -d -t noc "TLS caso $1"
+  sleep 3
+  # Detener solo el cliente de esta prueba (se valida el PID y su línea de comandos)
+  pid=$(cat /tmp/lab13/neg$1.pid 2>/dev/null)
+  if [[ "$pid" =~ ^[0-9]+$ ]] && tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null | grep -q "neg$1.pid"; then sudo kill -TERM "$pid"; fi
+  sleep 1
+}
+cliente_tls 0 5520 /tmp/lab13/noc.crt /tmp/lab13/noc.key siem.lab
+cliente_tls 1 5521 /tmp/lab13/intruso.crt /tmp/lab13/intruso.key siem.lab
+cliente_tls 2 5522 /tmp/lab13/intruso-ca2.crt /tmp/lab13/intruso.key siem.lab
+cliente_tls 3 5523 /tmp/lab13/noc.crt /tmp/lab13/noc.key otro.lab
+
+grep -F "TLS caso" /tmp/lab13/remote.log
+cat /tmp/lab13/neg3.out
+tail -n 6 /tmp/lab13/rsyslog.out
+```
+
+**Resultado esperado:** `remote.log` contiene únicamente `TLS caso 0`. Ninguno de los casos 1, 2 y 3 llega al SIEM. El caso 3 deja en `neg3.out` el error `peer name not authorized`, porque lo detecta el cliente. Los casos 1 y 2 no escriben nada en su `neg*.out`: los corta el SIEM, y en `rsyslog.out` aparecen como errores TLS (`The TLS connection was non-properly terminated` y `netstream session ... will be closed due to error`). Ese mensaje del servidor es genérico: no indica cuál de los dos casos lo causó, de modo que la evidencia fiable es la ausencia del mensaje en `remote.log`.
+
 ### Retención y rotación de registros
 
 El archivo del colector no debe crecer sin límite. Esta política de ejemplo conserva siete rotaciones comprimidas y usa `copytruncate` para que la instancia de laboratorio siga escribiendo en el mismo archivo:
@@ -584,7 +638,7 @@ Este laboratorio continúa el 12: **no deben eliminarse** `OnPremise`, `AppServe
 ```bash
 # 1. Procesos iniciados por el laboratorio: validar PID y línea de comandos.
 PROC_LEFT=0
-for spec in 'iperf3 /tmp/lab13/iperf3.pid' 'rsyslogd /tmp/lab13/siem.pid' 'rsyslogd /tmp/lab13/noc-tls.pid'; do
+for spec in 'iperf3 /tmp/lab13/iperf3.pid' 'rsyslogd /tmp/lab13/siem.pid' 'rsyslogd /tmp/lab13/noc-tls.pid' 'rsyslogd /tmp/lab13/neg0.pid' 'rsyslogd /tmp/lab13/neg1.pid' 'rsyslogd /tmp/lab13/neg2.pid' 'rsyslogd /tmp/lab13/neg3.pid'; do
   set -- $spec; proceso=$1; pf=$2
   [ -s "$pf" ] || continue
   pid=$(cat "$pf" 2>/dev/null || true)
@@ -596,7 +650,7 @@ for spec in 'iperf3 /tmp/lab13/iperf3.pid' 'rsyslogd /tmp/lab13/siem.pid' 'rsysl
   fi
 done
 sleep 1
-for spec in 'iperf3 /tmp/lab13/iperf3.pid' 'rsyslogd /tmp/lab13/siem.pid' 'rsyslogd /tmp/lab13/noc-tls.pid'; do
+for spec in 'iperf3 /tmp/lab13/iperf3.pid' 'rsyslogd /tmp/lab13/siem.pid' 'rsyslogd /tmp/lab13/noc-tls.pid' 'rsyslogd /tmp/lab13/neg0.pid' 'rsyslogd /tmp/lab13/neg1.pid' 'rsyslogd /tmp/lab13/neg2.pid' 'rsyslogd /tmp/lab13/neg3.pid'; do
   set -- $spec; proceso=$1; pf=$2
   [ -s "$pf" ] || continue
   pid=$(cat "$pf" 2>/dev/null || true)

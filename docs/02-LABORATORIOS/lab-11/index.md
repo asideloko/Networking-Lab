@@ -662,7 +662,7 @@ sudo ip netns exec ventas ping -c 3 10.0.10.1
 for pf in /tmp/lab11/dist1.pid /tmp/lab11/dist2.pid /tmp/lab11/dist1.vrrp.pid /tmp/lab11/dist2.vrrp.pid; do
   [ -s "$pf" ] || continue
   pid=$(cat "$pf")
-  if [[ "$pid" =~ ^[0-9]+$ ]] && [ -r "/proc/$pid/cmdline" ] && tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'keepalived.*keepalived-dist1.conf'; then
+  if [[ "$pid" =~ ^[0-9]+$ ]] && [ -r "/proc/$pid/cmdline" ] && tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'keepalived.*keepalived-dist[12].conf'; then
     sudo kill -TERM "$pid" 2>/dev/null || true
   fi
 done
@@ -671,7 +671,7 @@ for pf in /tmp/lab11/dist1.pid /tmp/lab11/dist2.pid /tmp/lab11/dist1.vrrp.pid /t
   [ -s "$pf" ] || continue
   pid=$(cat "$pf"); [[ "$pid" =~ ^[0-9]+$ ]] || continue
   [ -r "/proc/$pid/cmdline" ] || continue
-  if tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'keepalived.*keepalived-dist1.conf'; then sudo kill -KILL "$pid" 2>/dev/null || true; fi
+  if tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'keepalived.*keepalived-dist[12].conf'; then sudo kill -KILL "$pid" 2>/dev/null || true; fi
 done
 sudo ip netns exec Dist1 ip addr del 10.0.10.2/24 dev veth-d1a1.10 2>/dev/null || true
 sudo ip netns exec Dist1 ip addr del 10.0.20.2/24 dev veth-d1a1.20 2>/dev/null || true

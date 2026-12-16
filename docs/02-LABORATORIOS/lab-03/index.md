@@ -140,6 +140,15 @@ fi
 )
 ```
 
+Comprueba el resultado de la migración antes de seguir:
+
+```bash
+sudo ip netns exec router ip -br link      # no deben aparecer br0, veth-r1 ni veth-r2
+```
+
+!!! tip "Si la migración se interrumpe"
+    El bloque se puede ejecutar de nuevo desde el principio: cada operación comprueba primero si el recurso existe y si lleva la marca del laboratorio, y omite lo que ya se retiró. Mientras no llegues al Paso 9, el router no tiene interfaces hacia los clientes; es lo esperado en un escenario a medio migrar. Si el bloque se detiene con un aviso de «sin marca de propiedad», revisa ese recurso a mano: no es de este laboratorio y no se modifica.
+
 !!! info "Transición de reglas de reenvío"
     El Paso 2 elimina las reglas `FORWARD` que el laboratorio 02 haya marcado como propias. Si detecta reglas `br0` sin marcador, las conserva y avisa: no puede demostrar que las creó este proyecto. El Paso 9 instala las reglas equivalentes sobre `veth-rs` y se registra su propiedad. La limpieza final elimina el namespace `router`; por eso sus reglas y contadores desaparecen junto con él.
 ### Paso 3: Crear el namespace del switch
