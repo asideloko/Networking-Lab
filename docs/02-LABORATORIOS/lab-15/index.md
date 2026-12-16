@@ -476,7 +476,13 @@ Se baja el enlace principal (A) por ambos extremos y se observa cómo OSPF mueve
 ```bash
 sudo ip netns exec R1 ip link set veth-r1r2a down
 sudo ip netns exec R2 ip link set veth-r2r1a down
-sleep 5
+# En lugar de un tiempo fijo, se espera (máx. 40 s) a que la ruta cambie y se mide cuánto tarda
+for i in $(seq 1 40); do
+  sudo ip netns exec R1 ip route show 10.0.2.0/24 | grep -q 10.0.1.214 && break
+  sleep 1
+done
+echo "La ruta cambió tras ~${i} s (depende de la detección y los temporizadores; no es un valor universal)"
+sudo vtysh --vty_socket /tmp/lab15/r1 -c "show ip ospf neighbor"
 sudo ip netns exec R1 ip route show 10.0.2.0/24        # ahora por el enlace B (10.0.1.214)
 sudo ip netns exec suc ping -c 3 10.0.1.10
 sudo ip netns exec R1 ip link set veth-r1r2a up
@@ -1160,7 +1166,13 @@ VRRP se ejecuta solo en la red de servidores en el escenario descrito. Finanzas,
 ```bash
 sudo ip netns exec R1 ip link set veth-r1r2a down
 sudo ip netns exec R2 ip link set veth-r2r1a down
-sleep 5
+# En lugar de un tiempo fijo, se espera (máx. 40 s) a que la ruta cambie y se mide cuánto tarda
+for i in $(seq 1 40); do
+  sudo ip netns exec R1 ip route show 10.0.2.0/24 | grep -q 10.0.1.214 && break
+  sleep 1
+done
+echo "La ruta cambió tras ~${i} s (depende de la detección y los temporizadores; no es un valor universal)"
+sudo vtysh --vty_socket /tmp/lab15/r1 -c "show ip ospf neighbor"
 sudo ip netns exec R1 ip route show 10.0.2.0/24
 sudo ip netns exec suc ping -c 3 10.0.1.10
 sudo ip netns exec R1 ip link set veth-r1r2a up

@@ -103,7 +103,7 @@ Este paso solo retira namespaces creados por Lab12. No elimina `br-wan`, `veth-h
 ```bash
 (
 # Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
-NS_LAB="OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2"
+NS_LAB="OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2 User3"
 EXISTENTES=$(sudo ip netns list | awk '{print $1}' | while read -r ns; do
   for esperado in $NS_LAB; do [ "$ns" = "$esperado" ] && echo "$ns"; done
 done)
@@ -518,7 +518,7 @@ Redacta (sin implementarlas) las políticas que un SASE aplicaría al tráfico d
 
 ## Limpieza del laboratorio
 
-La práctica crea diez *namespaces*; las interfaces, rutas, reglas `iptables` y parámetros de reenvío configurados dentro de ellos quedan aislados del host. La limpieza detiene los procesos que permanezcan dentro de esos espacios y elimina únicamente los nombres de esta topología.
+La práctica crea diez *namespaces* (once si ejecutas la Prueba 1, que añade `User3`); las interfaces, rutas, reglas `iptables` y parámetros de reenvío configurados dentro de ellos quedan aislados del host. La limpieza detiene los procesos que permanezcan dentro de esos espacios y elimina únicamente los nombres de esta topología.
 
 ```bash
 # Detener solo listeners cuyo PID y puerto coinciden con el registro de esta práctica.
@@ -545,7 +545,7 @@ if [ -f /tmp/lab12-pids ]; then
   done < /tmp/lab12-pids
 fi
 NS_LEFT=0
-for ns in OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2; do
+for ns in OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2 User3; do
   if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
     if [ "$(sudo ip netns exec "$ns" cat /sys/class/net/lo/ifalias 2>/dev/null)" != networking-lab-lab-12 ]; then echo "Se conserva $ns: no tiene la marca exclusiva de Lab12."; NS_LEFT=1
     else
@@ -555,7 +555,7 @@ for ns in OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker
   fi
 done
 if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then
-  for ns in OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2; do
+  for ns in OnPremise AppServer DBServer AWS_VPC EC2_Server RDS_Server ZTNA_Broker IDP User1 User2 User3; do
     if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then sudo ip netns del "$ns" 2>/dev/null || true; fi
   done
   for f in /sys/class/net/*/ifalias; do
@@ -568,7 +568,7 @@ else echo "Se conservan las interfaces host y /tmp/lab12-pids para inspección p
 if [ "$NS_LEFT" = 0 ] && [ "$PROC_LEFT" = 0 ]; then sudo rm -f /tmp/lab12-pids; else echo "Se conserva /tmp/lab12-pids; hay procesos que requieren revisión."; fi
 ```
 
-**Comprobación:** `sudo ip netns list` no debe mostrar ninguno de esos diez nombres. Para repetir el laboratorio, vuelve a ejecutar desde el Paso 0.
+**Comprobación:** `sudo ip netns list` no debe mostrar ninguno de esos nombres, `User3` incluido. Para repetir el laboratorio, vuelve a ejecutar desde el Paso 0.
 
 ## Profundización: identidad, políticas y procesos
 

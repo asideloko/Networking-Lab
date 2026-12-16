@@ -331,7 +331,7 @@ for h in "ventas 10 veth-ven veth-a1ven" "it 20 veth-it veth-a1it" "admin 30 vet
 done
 ```
 
-**Quién es el *gateway* de cada VLAN.** En el escenario base, `Dist1` mediante las subinterfaces `veth-d1a1.10/.20/.30` (direcciones `.1`); `Dist2` **no** es gateway de ninguna VLAN. El Prueba 1 convierte `Dist2` en segundo gateway mediante VIP VRRP. Si no se ejecuta esa prueba, la caída de `Dist1` deja las VLAN sin gateway.
+**Quién es el *gateway* de cada VLAN.** En el escenario base, `Dist1` mediante las subinterfaces `veth-d1a1.10/.20/.30` (direcciones `.1`); `Dist2` **no** es gateway de ninguna VLAN. La Prueba 1 convierte `Dist2` en segundo gateway mediante VIP VRRP. Si no se ejecuta esa prueba, la caída de `Dist1` deja las VLAN sin gateway.
 
 ### Paso 7: Verificar
 
@@ -654,7 +654,7 @@ sudo ip netns exec ventas ping -c 3 10.0.10.1
 )
 ```
 
-**Resultado esperado:** la VIP `10.0.10.1` (y las otras dos VIP) aparece primero en Dist1 y, al detener su proceso keepalived, pasa a Dist2. Los hosts no cambian su ruta por defecto. Esto prueba redundancia de gateway en las VLAN; no prueba continuidad de WAN ni de DHCP/DNS. Para volver al estado base, ejecuta el bloque de reversión dla prueba antes de seguir.
+**Resultado esperado:** la VIP `10.0.10.1` (y las otras dos VIP) aparece primero en Dist1 y, al detener su proceso keepalived, pasa a Dist2. Los hosts no cambian su ruta por defecto. Esto prueba redundancia de gateway en las VLAN; no prueba continuidad de WAN ni de DHCP/DNS. Para volver al estado base, ejecuta el bloque de reversión de la prueba antes de seguir.
 
 **Reversión del prueba 1:**
 
@@ -698,7 +698,7 @@ Linux bridge implementa STP clásico (`stp_state 1`); no implementa RSTP de form
 (
 # Entre paréntesis: si una comprobación falla, `exit` termina solo este bloque y no cierra tu sesión.
 if sudo ip netns list | awk '{print $1}' | grep -Fxq Access2; then
-  echo "Access2 ya existe; ejecuta la reversión dla prueba STP antes de repetirlo."
+  echo "Access2 ya existe; ejecuta la reversión de la prueba STP antes de repetirlo."
   exit 1
 fi
 sudo ip netns add Access2

@@ -399,7 +399,7 @@ done
 
 # Políticas en R1: no se reemplaza ninguna política preexistente con estos selectores.
 if sudo ip netns exec R1 ip xfrm policy list | grep -Fq 'src 10.0.0.0/24 dst 10.0.1.0/24' || sudo ip netns exec R1 ip xfrm policy list | grep -Fq 'src 10.0.1.0/24 dst 10.0.0.0/24'; then
-  echo "R1 ya tiene políticas XFRM con los selectores dla prueba; se aborta sin modificarlas."
+  echo "R1 ya tiene políticas XFRM con los selectores de la prueba; se aborta sin modificarlas."
   exit 1
 fi
 sudo ip netns exec R1 ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out \
@@ -411,7 +411,7 @@ sudo ip netns exec R1 ip xfrm policy add src 10.0.1.0/24 dst 10.0.0.0/24 dir fwd
 
 # Políticas en R2 (espejo).
 if sudo ip netns exec R2 ip xfrm policy list | grep -Fq 'src 10.0.1.0/24 dst 10.0.0.0/24' || sudo ip netns exec R2 ip xfrm policy list | grep -Fq 'src 10.0.0.0/24 dst 10.0.1.0/24'; then
-  echo "R2 ya tiene políticas XFRM con los selectores dla prueba; se aborta sin modificarlas."
+  echo "R2 ya tiene políticas XFRM con los selectores de la prueba; se aborta sin modificarlas."
   exit 1
 fi
 sudo ip netns exec R2 ip xfrm policy add src 10.0.1.0/24 dst 10.0.0.0/24 dir out \
