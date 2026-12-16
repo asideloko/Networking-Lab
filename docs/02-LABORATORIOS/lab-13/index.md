@@ -7,7 +7,7 @@ description: "Laboratorio 13 de NETWORKING Lab — Monitoreo y Diagnóstico de R
 
 # MONITOREO Y DIAGNÓSTICO DE REDES
 
-<p class="tema-meta"><span>18 secciones</span><span>2 diagramas</span><span>12 tablas</span></p>
+<p class="tema-meta"><span>18 secciones</span><span>2 diagramas</span><span>13 tablas</span></p>
 
 ## Mirar la red por dentro
 
