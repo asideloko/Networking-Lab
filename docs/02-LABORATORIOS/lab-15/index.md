@@ -489,11 +489,12 @@ for i in $(seq 1 40); do
   fi
   sleep 1
 done
-if [ "$convergencia_ok" -ne 1 ]; then
-  echo "ERROR: OSPF no instaló la ruta por el enlace B (via 10.0.1.214) dentro del límite de 40 s." >&2
-  exit 1
+if [ "$convergencia_ok" -eq 1 ]; then
+  echo "La ruta convergió por el enlace B tras ~${tiempo_convergencia} s (depende de la detección y los temporizadores; no es un valor universal)"
+else
+  # Sin `exit`: en una terminal interactiva cerraría tu sesión. Se informa del fallo y se siguen mostrando las pruebas de estado.
+  echo "ERROR: OSPF no instaló la ruta por el enlace B (via 10.0.1.214) dentro del límite de 40 s. La prueba NO es satisfactoria: revisa los vecinos y las rutas que se muestran a continuación." >&2
 fi
-echo "La ruta convergió por el enlace B tras ~${tiempo_convergencia} s (depende de la detección y los temporizadores; no es un valor universal)"
 sudo vtysh --vty_socket /tmp/lab15/r1 -c "show ip ospf neighbor"
 sudo ip netns exec R1 ip route show 10.0.2.0/24        # ahora por el enlace B (10.0.1.214)
 sudo ip netns exec suc ping -c 3 10.0.1.10
@@ -1192,11 +1193,12 @@ for i in $(seq 1 40); do
   fi
   sleep 1
 done
-if [ "$convergencia_ok" -ne 1 ]; then
-  echo "ERROR: OSPF no instaló la ruta por el enlace B (via 10.0.1.214) dentro del límite de 40 s." >&2
-  exit 1
+if [ "$convergencia_ok" -eq 1 ]; then
+  echo "La ruta convergió por el enlace B tras ~${tiempo_convergencia} s (depende de la detección y los temporizadores; no es un valor universal)"
+else
+  # Sin `exit`: en una terminal interactiva cerraría tu sesión. Se informa del fallo y se siguen mostrando las pruebas de estado.
+  echo "ERROR: OSPF no instaló la ruta por el enlace B (via 10.0.1.214) dentro del límite de 40 s. La prueba NO es satisfactoria: revisa los vecinos y las rutas que se muestran a continuación." >&2
 fi
-echo "La ruta convergió por el enlace B tras ~${tiempo_convergencia} s (depende de la detección y los temporizadores; no es un valor universal)"
 sudo vtysh --vty_socket /tmp/lab15/r1 -c "show ip ospf neighbor"
 sudo ip netns exec R1 ip route show 10.0.2.0/24
 sudo ip netns exec suc ping -c 3 10.0.1.10
