@@ -54,6 +54,11 @@ contenido puede incluir:
 La secuencia busca favorecer la comprensión del funcionamiento de una
 red y el razonamiento técnico necesario para analizar su comportamiento.
 
+https://gitdiagram.com/asideloko/fundamentos-de-redes?utm_source=readme&utm_medium=picture
+
+
+[![Architecture diagram of asideloko/fundamentos-de-redes](https://gitdiagram.com/asideloko/fundamentos-de-redes/diagram.png)](https://gitdiagram.com/asideloko/fundamentos-de-redes?utm_source=readme&utm_medium=picture
+
 ## Entorno de simulación y alcance
 
 Los laboratorios utilizan escenarios didácticos basados en tecnologías
@@ -133,6 +138,7 @@ wg --version 2>/dev/null || true
 Estos comandos permiten obtener una referencia inicial del entorno. No
 sustituyen la comprobación de los requisitos específicos de cada
 laboratorio.
+
 
 > [!WARNING]
 >
