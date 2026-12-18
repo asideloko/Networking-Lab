@@ -38,6 +38,9 @@ escenarios integrales de operación.
 
 [![Ruta de Aprendizajes](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/asideloko/fundamentos-de-redes?utm_source=readme&utm_medium=badge)
 
+https://gitdiagram.com/asideloko/fundamentos-de-redes/diagram.png
+
+
 ## Enfoque de aprendizaje
 
 Cada laboratorio desarrolla un recorrido técnico que relaciona los
