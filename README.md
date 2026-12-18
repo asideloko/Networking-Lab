@@ -36,10 +36,6 @@ Los laboratorios están organizados en tres bloques temáticos que
 permiten avanzar desde los fundamentos de infraestructura hasta los
 escenarios integrales de operación.
 
-[![Ruta de Aprendizajes](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/asideloko/fundamentos-de-redes?utm_source=readme&utm_medium=badge)
-
-https://gitdiagram.com/asideloko/fundamentos-de-redes/diagram.png
-
 
 ## Enfoque de aprendizaje
 
