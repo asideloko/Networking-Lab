@@ -36,6 +36,7 @@ Los laboratorios están organizados en tres bloques temáticos que
 permiten avanzar desde los fundamentos de infraestructura hasta los
 escenarios integrales de operación.
 
+
 ## Enfoque de aprendizaje
 
 Cada laboratorio desarrolla un recorrido técnico que relaciona los
@@ -53,6 +54,7 @@ contenido puede incluir:
 
 La secuencia busca favorecer la comprensión del funcionamiento de una
 red y el razonamiento técnico necesario para analizar su comportamiento.
+
 
 ## Entorno de simulación y alcance
 
@@ -133,6 +135,7 @@ wg --version 2>/dev/null || true
 Estos comandos permiten obtener una referencia inicial del entorno. No
 sustituyen la comprobación de los requisitos específicos de cada
 laboratorio.
+
 
 > [!WARNING]
 >

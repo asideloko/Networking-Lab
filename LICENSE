@@ -3,25 +3,36 @@
 **Creative Commons Atribución-NoComercial-SinDerivadas 4.0 Internacional
 (CC BY-NC-ND 4.0)**
 
-Este proyecto se distribuye bajo los términos de la licencia
-Creative Commons Atribución-NoComercial-SinDerivadas 4.0 Internacional.
+La documentación técnica, los diagramas originales, las imágenes y los demás
+materiales editoriales originales de este proyecto sobre los que el autor posee
+los derechos correspondientes se distribuyen bajo la licencia Creative Commons
+Atribución-NoComercial-SinDerivadas 4.0 Internacional.
 
-La licencia permite compartir el material bajo las siguientes condiciones:
+La licencia permite compartir los materiales cubiertos por ella, en cualquier
+medio o formato, siempre que se respeten estas condiciones:
 
-- **Atribución (BY):** reconocer la autoría original y proporcionar un
-  enlace a la licencia.
-- **NoComercial (NC):** no utilizar el material con fines comerciales.
-- **SinDerivadas (ND):** no distribuir material modificado, transformado
-  o adaptado.
+- **Atribución (BY):** reconocer adecuadamente la autoría, proporcionar un
+enlace a la licencia e indicar si se realizaron modificaciones, sin sugerir
+que el autor respalda al reutilizador o el uso que este haga del material.
+- **NoComercial (NC):** no utilizar el material con fines principalmente
+destinados a obtener una ventaja comercial o una compensación monetaria, de
+acuerdo con la definición y las condiciones establecidas en la licencia.
+- **SinDerivadas (ND):** no compartir material adaptado del material licenciado.
+Esta condición no prohíbe por sí misma realizar modificaciones privadas que no
+se compartan.
 
-**Alcance:** esta licencia se aplica a la documentación técnica, los
-diagramas originales, las imágenes y los demás materiales originales
-del proyecto. No se extiende automáticamente al software, código fuente
-ni a recursos de terceros que puedan estar sujetos a licencias
-independientes.
+**Alcance:** la licencia se limita a los materiales editoriales originales
+identificados arriba y no se extiende automáticamente a todo archivo presente
+en el repositorio. En particular, no cubre el software ni el código fuente,
+incluidos scripts, programas, ejecutables, código de automatización y
+componentes de software. Este archivo no concede una licencia de software.
 
-Texto legal completo:
+Los recursos de terceros conservan sus licencias y condiciones independientes.
+La inclusión de un recurso en el proyecto no modifica esas condiciones ni
+implica que el autor tenga facultad para relicenciarlo.
+
+**Texto legal completo:**
 https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode.es
 
-Versión informativa:
+**Versión informativa:**
 https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es
