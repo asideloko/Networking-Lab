@@ -62,7 +62,7 @@ El **firewall es el punto de control entre las tres zonas** (Externa, DMZ e Inte
 
 | Origen \ Destino | Externa | DMZ | Interna |
 |------------------|:-------:|:---:|:-------:|
-| **Externa** | — | Solo servicios publicados (80/443 al web, 53/UDP al DNS) | Denegado |
+| **Externa** | — | Solo servicios publicados (80/443 al web, 53/UDP y TCP al DNS) | Denegado |
 | **DMZ** | Denegado (no hay regla de salida) | — | Denegado |
 | **Interna** | Permitido (con NAT) | Limitado: ICMP, SSH y HTTPS | — |
 
@@ -337,8 +337,9 @@ sudo ip netns exec firewall iptables -A FORWARD -m conntrack --ctstate ESTABLISH
 sudo ip netns exec firewall iptables -A FORWARD -i veth-fw-wan -o br-dmz -p tcp -d 10.0.99.10 --dport 80 -j ACCEPT
 sudo ip netns exec firewall iptables -A FORWARD -i veth-fw-wan -o br-dmz -p tcp -d 10.0.99.10 --dport 443 -j ACCEPT
 
-# Servidor DNS (puerto 53 UDP)
+# Servidor DNS (puerto 53 UDP y TCP: TCP se usa cuando la respuesta no cabe en UDP)
 sudo ip netns exec firewall iptables -A FORWARD -i veth-fw-wan -o br-dmz -p udp -d 10.0.99.5 --dport 53 -j ACCEPT
+sudo ip netns exec firewall iptables -A FORWARD -i veth-fw-wan -o br-dmz -p tcp -d 10.0.99.5 --dport 53 -j ACCEPT
 ```
 
 !!! info "Permitir el reenvío no equivale a publicar el servicio"
@@ -464,7 +465,7 @@ if [ -f /tmp/lab08/host-route-lan.added ]; then sudo ip route del 10.0.0.0/22 vi
 
 ### Servidor DNS público en la DMZ
 
-La topología incluye un servidor DNS en la DMZ y el firewall permite UDP 53 hacia él, así que conviene que **exista de verdad** y no solo en el dibujo. Reutilizamos `dnsmasq` como en el laboratorio 07, esta vez solo con la función DNS y un dominio de demostración (`secops.example`):
+La topología incluye un servidor DNS en la DMZ y el firewall permite UDP y TCP 53 hacia él, así que conviene que **exista de verdad** y no solo en el dibujo. Reutilizamos `dnsmasq` como en el laboratorio 07, esta vez solo con la función DNS y un dominio de demostración (`secops.example`):
 
 ```bash
 cat > /tmp/lab08/dns-pub.conf << 'EOF'
@@ -481,10 +482,11 @@ sudo ip netns exec servidorDNS_PUB dnsmasq --conf-file=/tmp/lab08/dns-pub.conf -
 # Probar desde el host (que hace de Internet) con la ruta temporal del Paso 10
 if ! sudo ip route show 10.0.99.0/24 | grep -q 'via 192.168.100.1'; then sudo ip route add 10.0.99.0/24 via 192.168.100.1 && touch /tmp/lab08/host-route-dmz.added; fi
 dig @10.0.99.5 www.secops.example +short          # debe devolver 10.0.99.10
+dig @10.0.99.5 www.secops.example +tcp +short     # la misma respuesta, ahora por TCP
 if [ -f /tmp/lab08/host-route-dmz.added ]; then sudo ip route del 10.0.99.0/24 via 192.168.100.1 2>/dev/null || true; rm -f /tmp/lab08/host-route-dmz.added; fi
 ```
 
-La consulta pasa porque la regla `FORWARD` de UDP/53 la permite. Desde la **LAN interna** la misma consulta se descarta: la política solo deja ICMP, SSH y HTTPS hacia la DMZ. Compruébalo con `sudo ip netns exec clienteSede dig @10.0.99.5 www.secops.example +time=2 +tries=1`. El proceso queda registrado para detenerlo en la limpieza del laboratorio.
+Las consultas pasan porque las reglas `FORWARD` de UDP/53 y TCP/53 las permiten. Desde la **LAN interna** la misma consulta se descarta: la política solo deja ICMP, SSH y HTTPS hacia la DMZ. Compruébalo con `sudo ip netns exec clienteSede dig @10.0.99.5 www.secops.example +time=2 +tries=1`. El proceso queda registrado para detenerlo en la limpieza del laboratorio.
 
 !!! note "Qué representa este DNS"
     Es un servidor de **demostración** que responde para una zona local; no es un DNS autoritativo de producción (sin delegación, sin transferencias de zona, sin DNSSEC).

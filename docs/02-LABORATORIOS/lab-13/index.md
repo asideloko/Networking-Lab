@@ -516,6 +516,40 @@ Un diagnóstico puntual responde a un problema que **ya ocurrió**; la supervisi
 
 Un umbral sin línea base genera ruido: primero se mide lo normal.
 
+### Comprobar que la alerta se dispara
+
+El siguiente script aplica los umbrales de la tabla a una muestra de diez `ping` hacia `AppServer`. Si la pérdida supera el 1 % o la latencia media supera los 50 ms, envía una alerta al colector.
+
+```bash
+cat > /tmp/lab13/alerta.sh << 'EOF'
+#!/bin/sh
+salida=$(LC_ALL=C ping -q -c 10 -i 0.2 -W 1 10.0.0.10)
+perdida=$(echo "$salida" | sed -n 's/.* \([0-9.]*\)% packet loss.*/\1/p')
+media=$(echo "$salida" | awk -F/ '/^rtt/ {print $5}')
+if awk -v p="${perdida:-100}" -v m="${media:-0}" 'BEGIN {exit !(p > 1 || m > 50)}'; then
+  texto="AppServer fuera de umbral: perdida=${perdida:-100}% media=${media:-sin_respuesta}"
+  logger -n 10.0.0.200 -P 514 -d -t alerta "$texto"
+  echo "ALERTA: $texto"
+else
+  echo "OK: perdida=${perdida}% media=${media} ms"
+fi
+EOF
+
+sudo ip netns exec NOC sh /tmp/lab13/alerta.sh          # línea base: OK
+
+# Provocar el fallo: AppServer deja de responder a ping
+sudo ip netns exec AppServer iptables -I INPUT -p icmp --icmp-type echo-request -j DROP
+sudo ip netns exec NOC sh /tmp/lab13/alerta.sh          # ALERTA: perdida=100%
+
+# Restaurar y confirmar la recuperación
+sudo ip netns exec AppServer iptables -D INPUT -p icmp --icmp-type echo-request -j DROP
+sudo ip netns exec NOC sh /tmp/lab13/alerta.sh          # OK
+sleep 1
+grep -F "AppServer fuera de umbral" /tmp/lab13/remote.log
+```
+
+El registro gana **una** línea por la muestra tomada durante el fallo y ninguna por las muestras correctas. Con diez paquetes, cada pérdida pesa un 10 %: la muestra sirve para demostrar el mecanismo, no para medir la disponibilidad. El script evalúa una muestra cada vez que se ejecuta; exigir que el fallo se mantenga varios minutos es tarea de la herramienta de supervisión.
+
 ### Interpretar alertas y falsos positivos
 
 No toda alerta indica un problema real, ni todo problema genera una alerta:

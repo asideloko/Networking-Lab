@@ -60,9 +60,9 @@ Queda un switch con VLAN 10, 20 y 30 (`10.0.10.0/24`, `10.0.20.0/24` y `10.0.30.
 | 10 | Ventas | 10.0.10.0/24 | 10.0.10.1 |
 | 20 | IT | 10.0.20.0/24 | 10.0.20.1 |
 | 30 | Administración | 10.0.30.0/24 | 10.0.30.1 |
-| 99 | Gestión (plano de administración, etiquetada) | 10.0.99.0/30 | - (sin gateway: red de gestión local) |
+| 99 | Gestión (plano de administración, etiquetada) | 10.0.99.0/30 | - (el switch no usa ruta por defecto) |
 
-**VLAN 99 — plano de gestión.** No es una VLAN departamental ni un enlace de tránsito hacia otra red: es la red por la que se **administran los equipos de red**. Sus dos únicos miembros son el router (`10.0.99.1/30`, subinterfaz `veth-rs.99`) y la interfaz de gestión del switch (`10.0.99.2/30`, interfaz `br0.99`). Ningún cliente pertenece a ella. Tiene sentido un `/30` porque solo hay dos dispositivos.
+**VLAN 99 — plano de gestión.** No es una VLAN departamental ni un enlace de tránsito hacia otra red: es la red por la que se **administran los equipos de red**. Sus dos únicos miembros son el router (`10.0.99.1/30`, subinterfaz `veth-rs.99`) y la interfaz de gestión del switch (`10.0.99.2/30`, interfaz `br0.99`). Ningún cliente pertenece a ella. El switch solo habla con el router dentro de esta subred, por eso no se le configura ruta por defecto. Tiene sentido un `/30` porque solo hay dos dispositivos.
 
 **Gateways.** La dirección `.1` de cada VLAN corresponde a una **subinterfaz del router** (`veth-rs.10`, `.20`, `.30`). Quien enruta entre VLAN es el router; el switch, que opera en capa 2, no enruta.
 
@@ -346,6 +346,17 @@ ip netns exec router iptables -A FORWARD -i veth-rs.30 -o veth-rs.20 -p icmp -j 
 ip netns exec router iptables -A FORWARD -i veth-rs.30 -o veth-rs.10 -p tcp --dport 22 -j ACCEPT
 ip netns exec router iptables -A FORWARD -i veth-rs.30 -o veth-rs.20 -p tcp --dport 22 -j ACCEPT
 
+# FORWARD filtra lo que cruza el router; INPUT, lo que va dirigido al propio router.
+ip netns exec router iptables -A INPUT -i lo -j ACCEPT
+ip netns exec router iptables -A INPUT -m conntrack --ctstate INVALID -j DROP
+ip netns exec router iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+# Las VLAN pueden hacer ping al router (diagnóstico del gateway).
+ip netns exec router iptables -A INPUT -i veth-rs.+ -p icmp --icmp-type echo-request -j ACCEPT
+# SSH al router: solo desde Gestión y Administración.
+ip netns exec router iptables -A INPUT -i veth-rs.99 -p tcp --dport 22 -j ACCEPT
+ip netns exec router iptables -A INPUT -i veth-rs.30 -p tcp --dport 22 -j ACCEPT
+ip netns exec router iptables -P INPUT DROP
+
 # El host reenvía y traduce hacia la red real; la interfaz se guarda para que la reversión use la misma
 echo "$WAN_IF" > /tmp/lab05-wan_if
 if [ ! -e /tmp/lab05-ip_forward.orig ]; then
@@ -396,10 +407,14 @@ ip netns exec ventas1 curl -I --connect-timeout 5 https://example.com || echo "H
 
 # Gestión (VLAN 99): router ↔ switch
 ip netns exec router ping -c 2 10.0.99.2
+
+# Acceso al propio router (no hay servidor SSH: solo se comprueba si el paquete llega)
+ip netns exec admin1 nc -vz -w 2 10.0.30.1 22 || true    # "Connection refused": el firewall lo deja pasar
+ip netns exec ventas1 nc -vz -w 2 10.0.10.1 22 || true   # tiempo de espera agotado: INPUT lo descarta
 )
 ```
 
-**Resultado esperado:** la misma VLAN conserva conectividad; Ventas no alcanza IT porque el router aplica `FORWARD DROP`; Administración sí puede enviar ICMP a IT por una regla explícita. La prueba de Internet no es determinista: el host, el proveedor o el destino pueden filtrar ICMP. No debe usarse un ping externo como único criterio de conectividad.
+**Resultado esperado:** la misma VLAN conserva conectividad; Ventas no alcanza IT porque el router aplica `FORWARD DROP`; Administración sí puede enviar ICMP a IT por una regla explícita. En el acceso al puerto 22 del router, Administración recibe un rechazo inmediato (no hay servicio escuchando) y Ventas no recibe respuesta. La prueba de Internet no es determinista: el host, el proveedor o el destino pueden filtrar ICMP. No debe usarse un ping externo como único criterio de conectividad.
 
 ### Comprobar las VLAN permitidas en el trunk
 
@@ -416,6 +431,12 @@ ip netns exec switch bridge vlan del dev veth-sr vid 30
 ip netns exec admin1 ping -c 2 -W 1 10.0.30.1      # sin respuesta: la VLAN 30 ya no llega al router
 ip netns exec ventas1 ping -c 2 10.0.10.1          # las demás VLAN siguen funcionando: el gateway de Ventas responde
 ip netns exec switch bridge vlan add dev veth-sr vid 30   # restaurar
+```
+
+El otro extremo del *trunk* se comprueba en el router: cada subinterfaz debe aparecer `UP` y con el identificador de su VLAN (`vlan protocol 802.1Q id 10`, `20`, `30` y `99`).
+
+```bash
+ip netns exec router ip -d link show type vlan
 ```
 
 Una VLAN que existe en los puertos de acceso pero **no** está permitida en el trunk queda aislada: los equipos se ven entre sí en el switch, pero no pueden salir hacia el router.
